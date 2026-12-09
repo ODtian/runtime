@@ -1129,6 +1129,18 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
             pExactMT->GetCanonicalMethodTable()->IsSharedByGenericInstantiations()
             || ClassLoader::IsSharableInstantiation(methodInst);
 
+        // Preserve canonical code for callers compiling with a shared generic context.
+        // An exact instantiation can use its own MethodDesc and normal unshared calling convention.
+        if (sharedInst && !methodInst.IsEmpty() &&
+            !pExactMT->IsSharedByGenericInstantiations() &&
+            pMDescInCanonMT->IsIL() && !pMDescInCanonMT->IsNoMetadata() && !pMDescInCanonMT->IsAbstract() &&
+            IsMiNonSharedGeneric(pMDescInCanonMT->GetImplAttrs()) &&
+            !pExactMT->ContainsGenericVariables() && !TypeHandle::IsCanonicalSubtypeInstantiation(methodInst) &&
+            !MethodTable::ComputeContainsGenericVariables(methodInst))
+        {
+            sharedInst = FALSE;
+        }
+
         // Is it the "typical" instantiation in the correct type that does not require wrapper?
         if (!sharedInst &&
             pExactMT == pMDescInCanonMT->GetMethodTable() &&

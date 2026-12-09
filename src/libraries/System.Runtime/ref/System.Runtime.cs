@@ -13677,6 +13677,7 @@ namespace System.Reflection
         PreserveSig = 128,
         AggressiveInlining = 256,
         AggressiveOptimization = 512,
+        NonSharedGeneric = 1024,
         InternalCall = 4096,
         Async = 8192,
         MaxMethodImplVal = 65535,
@@ -15011,6 +15012,7 @@ namespace System.Runtime.CompilerServices
         PreserveSig = 128,
         AggressiveInlining = 256,
         AggressiveOptimization = 512,
+        NonSharedGeneric = 1024,
         Async = 8192,
         InternalCall = 4096,
     }
