@@ -14,6 +14,22 @@ public class NonSharedGeneric
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static Type FromSharedCaller<T>() => Selected<T>();
 
+    public interface ICodec<T>
+    {
+        static abstract int Encode(T value);
+    }
+
+    public sealed class TextCodec : ICodec<string>
+    {
+        public static int Encode(string value) => value.Length;
+    }
+
+    [MethodImpl(MethodImplOptions.NonSharedGeneric | MethodImplOptions.NoInlining)]
+    private static int Encode<T, TCodec>(T value) where TCodec : ICodec<T> => TCodec.Encode(value);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int EncodeFromSharedCaller<T, TCodec>(T value) where TCodec : ICodec<T> => Encode<T, TCodec>(value);
+
     private class Counter<T>
     {
         private static int s_count;
@@ -30,6 +46,8 @@ public class NonSharedGeneric
         Assert.Equal(typeof(int), Selected<int>());
         Assert.Equal(typeof(string), FromSharedCaller<string>());
         Assert.Equal(typeof(object), FromSharedCaller<object>());
+        Assert.Equal(4, Encode<string, TextCodec>("text"));
+        Assert.Equal(5, EncodeFromSharedCaller<string, TextCodec>("other"));
 
         var definition = typeof(NonSharedGeneric).GetMethod(nameof(Selected));
         var constructed = definition!.MakeGenericMethod(typeof(Exception));
