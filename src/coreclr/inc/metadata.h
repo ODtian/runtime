@@ -1044,7 +1044,6 @@ DECLARE_INTERFACE_(IMDInternalImport, IUnknown)
         LPCUTF8          *pszNamespace,     // [OUT] Namespace of Custom Attribute.
         LPCUTF8          *pszName) PURE;    // [OUT] Name of Custom Attribute.
 
-    STDMETHOD(GetTypeRuleProps)(mdTypeRule token, MDTypeRule *rule) PURE;
 };  // IMDInternalImport
 
 

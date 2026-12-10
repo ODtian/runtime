@@ -32,7 +32,6 @@ namespace Mono.Linker
                 GenericParameterConstraint gpc => gpc.ConstraintType.Module.Assembly,
                 ParameterDefinition pd => pd.ParameterType.Module.Assembly,
                 MethodReturnType mrt => mrt.ReturnType.Module.Assembly,
-                TypeRule rule => rule.Owner.Module.Assembly,
                 _ => throw new NotImplementedException(provider.GetType().ToString()),
             };
         }

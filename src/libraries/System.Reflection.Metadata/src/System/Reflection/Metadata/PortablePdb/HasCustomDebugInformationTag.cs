@@ -38,7 +38,6 @@ namespace System.Reflection.Metadata.Ecma335
         internal const uint LocalVariable = 0x00000018;
         internal const uint LocalConstant = 0x00000019;
         internal const uint Import = 0x0000001a;
-        internal const uint TypeRule = 0x0000001b;
 
         internal const uint TagMask = 0x0000001F;
 
@@ -75,8 +74,8 @@ namespace System.Reflection.Metadata.Ecma335
             TokenTypeIds.LocalVariable,
             TokenTypeIds.LocalConstant,
             TokenTypeIds.ImportScope,
-            TokenTypeIds.TypeRule,
 
+            InvalidTokenType,
             InvalidTokenType,
             InvalidTokenType,
             InvalidTokenType,
@@ -110,8 +109,7 @@ namespace System.Reflection.Metadata.Ecma335
           | TableMask.LocalScope
           | TableMask.LocalVariable
           | TableMask.LocalConstant
-          | TableMask.ImportScope
-          | TableMask.TypeRule;
+          | TableMask.ImportScope;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static EntityHandle ConvertToHandle(uint taggedReference)
@@ -161,7 +159,6 @@ namespace System.Reflection.Metadata.Ecma335
                 TokenTypeIds.LocalVariable >> TokenTypeIds.RowIdBitCount => rowId << NumberOfBits | LocalVariable,
                 TokenTypeIds.LocalConstant >> TokenTypeIds.RowIdBitCount => rowId << NumberOfBits | LocalConstant,
                 TokenTypeIds.ImportScope >> TokenTypeIds.RowIdBitCount => rowId << NumberOfBits | Import,
-                TokenTypeIds.TypeRule >> TokenTypeIds.RowIdBitCount => rowId << NumberOfBits | TypeRule,
 
                 _ => 0,
             };

@@ -286,16 +286,11 @@ struct TransientMethodDetails final
     TransientMethodDetails& operator=(TransientMethodDetails&&);
 };
 
-enum ConvToJitSigFlags : int;
 class CEEInfo : public ICorJitInfo
 {
     friend class CEEDynamicCodeInfo;
 
     void GetTypeContext(const CORINFO_SIG_INST* info, SigTypeContext* pTypeContext);
-    void ConvToJitSig(SigPointer sig, CORINFO_MODULE_HANDLE scope, mdToken token, SigTypeContext *context,
-                      ConvToJitSigFlags flags, CORINFO_SIG_INFO *result);
-    void getMethodSigInternal(CORINFO_METHOD_HANDLE method, CORINFO_SIG_INFO *result, CORINFO_CLASS_HANDLE owner, SignatureKind kind);
-    SArray<BYTE *> m_normalizedSignatures;
     MethodDesc* GetMethodFromContext(CORINFO_CONTEXT_HANDLE context);
     TypeHandle GetTypeFromContext(CORINFO_CONTEXT_HANDLE context);
     void GetTypeContext(CORINFO_CONTEXT_HANDLE context, SigTypeContext* pTypeContext);
@@ -364,6 +359,7 @@ public:
 
     CEEInfo(MethodDesc * fd = NULL)
         : m_pJitHandles(nullptr)
+        , m_pNormalizedSignatures(nullptr)
         , m_pMethodBeingCompiled(fd)
         , m_transientDetails(NULL)
         , m_pThread(GetThreadNULLOk())
@@ -379,8 +375,6 @@ public:
     virtual ~CEEInfo()
     {
         LIMITED_METHOD_CONTRACT;
-        for (COUNT_T i = 0; i < m_normalizedSignatures.GetCount(); i++)
-            delete[] m_normalizedSignatures[i];
 
 #if !defined(DACCESS_COMPILE)
         // Free all handles used by JIT
@@ -393,6 +387,15 @@ public:
                 DestroyHandle(elements[i]);
             }
             delete m_pJitHandles;
+        }
+
+        if (m_pNormalizedSignatures != nullptr)
+        {
+            for (COUNT_T i = 0; i < m_pNormalizedSignatures->GetCount(); i++)
+            {
+                delete[] (*m_pNormalizedSignatures)[i];
+            }
+            delete m_pNormalizedSignatures;
         }
 
         delete m_transientDetails;
@@ -438,7 +441,22 @@ protected:
         CORINFO_CONTEXT_HANDLE exactContext = NULL);
 
 protected:
+    void ConvToJitSig(
+        SigPointer            sig,
+        CORINFO_MODULE_HANDLE scopeHnd,
+        mdToken               token,
+        SigTypeContext*       typeContext,
+        int                   flags,
+        CORINFO_SIG_INFO *    sigRet);
+
+    void getMethodSigInternal(
+        CORINFO_METHOD_HANDLE ftnHnd,
+        CORINFO_SIG_INFO *    sigRet,
+        CORINFO_CLASS_HANDLE  owner,
+        int                   signatureKind);
+
     SArray<OBJECTHANDLE>*   m_pJitHandles;          // GC handles used by JIT
+    SArray<BYTE*>*          m_pNormalizedSignatures; // Transient normalized GAT signatures
     MethodDesc*             m_pMethodBeingCompiled; // Top-level method being compiled
     SArray<TransientMethodDetails, FALSE>* m_transientDetails;   // Transient details for dynamic codegen scenarios.
     Thread *                m_pThread;              // Cached current thread for faster JIT-EE transitions

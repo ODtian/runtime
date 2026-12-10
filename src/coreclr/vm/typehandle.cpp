@@ -5,7 +5,6 @@
 //
 
 #include "common.h"
-#include "genericprecision.h"
 #include "class.h"
 #include "typehandle.h"
 #include "eeconfig.h"
@@ -1284,12 +1283,6 @@ BOOL SatisfiesClassConstraints(TypeHandle instanceTypeHnd, TypeHandle typicalTyp
     Instantiation formalInst = typicalTypeHnd.GetInstantiation();
     Instantiation actualInst = instanceTypeHnd.GetInstantiation();
     _ASSERTE(formalInst.GetNumArgs() == actualInst.GetNumArgs());
-    if (!instanceTypeHnd.ContainsGenericVariables())
-    {
-        SigTypeContext context(instanceTypeHnd);
-        if (!GenericPrecision::SatisfiesRules(instanceTypeHnd.GetModule(), instanceTypeHnd.GetCl(), &context))
-            COMPlusThrow(kTypeLoadException);
-    }
 
     for (DWORD i = 0; i < actualInst.GetNumArgs(); i++)
     {
@@ -1379,9 +1372,6 @@ BOOL TypeHandle::SatisfiesClassConstraints() const
     typicalInst = thCanonical.GetInstantiation();
 
     SigTypeContext::InitTypeContext(*this, &typeContext);
-
-    if (!ContainsGenericVariables() && !GenericPrecision::SatisfiesRules(GetModule(), GetCl(), &typeContext))
-        return FALSE;
 
     for (DWORD i = 0; i < classInst.GetNumArgs(); i++)
     {

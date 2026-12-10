@@ -127,8 +127,8 @@ public:
     //=========================================================================
 
 
-        void ConvertToInternalExactlyOne(Module* pSigModule, const SigTypeContext *pTypeContext, SigBuilder * pSigBuilder, BOOL bSkipCustomModifier = TRUE, const SigTypeContext *lexical = nullptr);
-        void ConvertToInternalSignature(Module* pSigModule, const SigTypeContext *pTypeContext, SigBuilder * pSigBuilder, BOOL bSkipCustomModifier = TRUE, const SigTypeContext *lexical = nullptr);
+        void ConvertToInternalExactlyOne(Module* pSigModule, const SigTypeContext *pTypeContext, SigBuilder * pSigBuilder, BOOL bSkipCustomModifier = TRUE);
+        void ConvertToInternalSignature(Module* pSigModule, const SigTypeContext *pTypeContext, SigBuilder * pSigBuilder, BOOL bSkipCustomModifier = TRUE);
 
         // Copy the current part of the signature to the SigBuilder.
         // All copy methods advance internal state as if a Get was called.
@@ -451,6 +451,16 @@ public:
 // infinite recursion when types refer to each other in a cycle, e.g. a delegate that takes itself as
 // a parameter or a struct that declares a field of itself (illegal but we don't know at this point).
 //
+struct AssociatedTypeMethodArgSubst
+{
+    ModuleBase* pModule;
+    const Substitution* pSubst;
+    const AssociatedTypeMethodArgSubst* pParentMethodSubst;
+    DWORD count;
+    const PCCOR_SIGNATURE* pArgStarts;
+    const PCCOR_SIGNATURE* pArgEnds;
+};
+
 class TokenPairList final
 {
 public:
@@ -1003,15 +1013,17 @@ class MetaSig
             // Boolean indicating if custom modifiers should
             // be compared.
             bool IgnoreCustomModifiers;
-            // During MethodImpl validation the implementing MT may still be under construction.
-            Module *bindingModule = nullptr;
-            mdTypeDef bindingOwner = mdTypeDefNil;
+
+            const AssociatedTypeMethodArgSubst* MethodArgSubst1;
+            const AssociatedTypeMethodArgSubst* MethodArgSubst2;
 
             CompareState() = default;
 
             CompareState(TokenPairList* list)
                 : Visited{ list }
                 , IgnoreCustomModifiers{ false }
+                , MethodArgSubst1{ nullptr }
+                , MethodArgSubst2{ nullptr }
             { }
         };
 
@@ -1056,9 +1068,7 @@ class MetaSig
             ModuleBase*         pModule2,
             const Substitution* pSubst2,
             BOOL                skipReturnTypeSig,
-            TokenPairList*      pVisited = NULL,
-            Module*             bindingModule = nullptr,
-            mdTypeDef           bindingOwner = mdTypeDefNil
+            TokenPairList*      pVisited = NULL
         );
 
         static BOOL CompareFieldSigs(

@@ -141,9 +141,9 @@ g_TblSizeInfo[MDSizeIndex_Count][TBL_COUNT] =
        0,           // GenericParam
        0,           // MethodSpec
        0,           // GenericParamConstraint
-       0,           // TypeRule
 #ifdef FEATURE_METADATA_EMIT_PORTABLE_PDB
        /* Dummy tables to fill the gap to 0x30 */
+       0,           // Dummy1
        0,           // Dummy2
        0,           // Dummy3
        /* Actual portable PDB tables */
@@ -205,9 +205,9 @@ g_TblSizeInfo[MDSizeIndex_Count][TBL_COUNT] =
        0,       // GenericParam
        0,       // MethodSpec
        0,       // GenericParamConstraint
-       0,       // TypeRule
 #ifdef FEATURE_METADATA_EMIT_PORTABLE_PDB
        /* Dummy tables to fill the gap to 0x30 */
+       0,       // Dummy1
        0,       // Dummy2
        0,       // Dummy3
        /* Actual portable PDB tables */
@@ -279,9 +279,9 @@ const TblIndex g_TblIndex[TBL_COUNT] =
     {(ULONG) -1,        (ULONG) -1,     mdtGenericParam},   // GenericParam
     {(ULONG) -1,        (ULONG) -1,     mdtMethodSpec},     // MethodSpec
     {(ULONG) -1,        (ULONG) -1,     mdtGenericParamConstraint},// GenericParamConstraint
-    {(ULONG) -1,        (ULONG) -1,     mdtTypeRule},       // TypeRule
 #ifdef FEATURE_METADATA_EMIT_PORTABLE_PDB
     /* Dummy tables to fill the gap to 0x30 */
+    {(ULONG)-1,        (ULONG)-1,     (ULONG)-1},           // Dummy1
     {(ULONG)-1,        (ULONG)-1,     (ULONG)-1},           // Dummy2
     {(ULONG)-1,        (ULONG)-1,     (ULONG)-1},           // Dummy3
     /* Actual portable PDB tables */
@@ -2550,7 +2550,6 @@ CMiniMdRW::PreSaveFull()
     {
         IfFailGo(FixUpTable(TBL_GenericParam));
         IfFailGo(FixUpTable(TBL_MethodSpec));
-        IfFailGo(FixUpTable(TBL_TypeRule));
     }
 
     // Now sort any tables that are allowed to have custom attributes.
@@ -2564,8 +2563,6 @@ CMiniMdRW::PreSaveFull()
             // Don't disturb the sequence ordering within Owner
             STABLESORTER_WITHREMAP(GenericParam, Owner);
             IfFailGo(sortGenericParam.Sort());
-            STABLESORTER_WITHREMAP(TypeRule, Parent);
-            IfFailGo(sortTypeRule.Sort());
         }
 
         // Sort the InterfaceImpl table by class.

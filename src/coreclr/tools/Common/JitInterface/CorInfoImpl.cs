@@ -2003,11 +2003,6 @@ namespace Internal.JitInterface
 #endif
 
 #if READYTORUN
-                if (!_compilation.CompilationModuleGroup.VersionsWithMethodBody(method.GetTypicalMethodDefinition()) &&
-                    (method.HasInstantiation || method.OwningType.HasInstantiation) &&
-                    Array.IndexOf(TypeSystemConstraintsHelpers.GetEvidenceSlots(method.GetTypicalMethodDefinition()), true) >= 0)
-                    throw new RequiresRuntimeJitException($"Associated type binding outside the version bubble: {method}");
-
                 if (recordToken)
                 {
                     ModuleToken methodModuleToken = HandleToModuleToken(ref pResolvedToken, out bool strippedInstantiation);

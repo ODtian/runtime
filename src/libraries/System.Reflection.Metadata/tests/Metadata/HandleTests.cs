@@ -80,7 +80,6 @@ namespace System.Reflection.Metadata.Tests
             assert(default(ParameterHandle), HandleKind.Parameter);
             assert(default(GenericParameterHandle), HandleKind.GenericParameter);
             assert(default(GenericParameterConstraintHandle), HandleKind.GenericParameterConstraint);
-            assert(default(TypeRuleHandle), HandleKind.TypeRule);
             assert(default(ModuleReferenceHandle), HandleKind.ModuleReference);
             assert(default(CustomAttributeHandle), HandleKind.CustomAttribute);
             assert(default(DeclarativeSecurityAttributeHandle), HandleKind.DeclarativeSecurityAttribute);

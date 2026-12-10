@@ -25,7 +25,6 @@ public:
     // Store pointers first and DWORDs second to ensure good packing on 64-bit
     Instantiation m_classInst;
     Instantiation m_methodInst;
-    TypeHandle m_self;
 
     // Default constructor for non-generic code
     inline SigTypeContext()
@@ -117,14 +116,13 @@ public:
     // SigTypeContexts are used as part of keys for various data structures indiexed by instantiation
     static BOOL Equal(const SigTypeContext *pCtx1, const SigTypeContext *pCtx2);
     static BOOL IsValidTypeOnlyInstantiationOf(const SigTypeContext *pCtxTypicalMethodInstantiation, const SigTypeContext *pCtxTypeOnlyInstantiation);
-    BOOL IsEmpty() const { LIMITED_METHOD_CONTRACT; return m_classInst.IsEmpty() && m_methodInst.IsEmpty() && m_self.IsNull(); }
+    BOOL IsEmpty() const { LIMITED_METHOD_CONTRACT; return m_classInst.IsEmpty() && m_methodInst.IsEmpty(); }
 
 };
 
 inline void SigTypeContext::InitTypeContext(SigTypeContext *pRes)
 {
     LIMITED_METHOD_DAC_CONTRACT;
-    pRes->m_self = TypeHandle();
 }
 
 inline void SigTypeContext::InitTypeContext(Instantiation classInst,
@@ -134,7 +132,6 @@ inline void SigTypeContext::InitTypeContext(Instantiation classInst,
     LIMITED_METHOD_CONTRACT;
     pRes->m_classInst = classInst;
     pRes->m_methodInst = methodInst;
-    pRes->m_self = TypeHandle();
 }
 
 
@@ -146,13 +143,11 @@ inline void SigTypeContext::InitTypeContext(const SigTypeContext *c,SigTypeConte
     {
         pRes->m_classInst = c->m_classInst;
         pRes->m_methodInst = c->m_methodInst;
-        pRes->m_self = c->m_self;
     }
     else
     {
         pRes->m_classInst = Instantiation();
         pRes->m_methodInst = Instantiation();
-        pRes->m_self = TypeHandle();
     }
 }
 

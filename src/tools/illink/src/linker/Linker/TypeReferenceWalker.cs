@@ -58,8 +58,6 @@ namespace Mono.Linker
         {
             WalkCustomAttributesTypesScopes(typeDefinition);
             WalkSecurityAttributesTypesScopes(typeDefinition);
-            if (typeDefinition.HasTypeRules)
-                WalkTypeRules(typeDefinition.TypeRules);
 
             if (typeDefinition.BaseType != null)
                 WalkScopeOfTypeReference(typeDefinition.BaseType);
@@ -101,8 +99,6 @@ namespace Mono.Linker
                 {
                     WalkCustomAttributesTypesScopes(m);
                     WalkSecurityAttributesTypesScopes(m);
-                    if (m.HasTypeRules)
-                        WalkTypeRules(m.TypeRules);
                     if (m.HasGenericParameters)
                         WalkTypeScope(m.GenericParameters);
 
@@ -152,18 +148,6 @@ namespace Mono.Linker
                 WalkCustomAttributesTypesScopes(gp);
                 if (gp.HasConstraints)
                     WalkTypeScope(gp.Constraints);
-            }
-        }
-
-        void WalkTypeRules(Collection<TypeRule> rules)
-        {
-            foreach (var rule in rules)
-            {
-                if (rule.Left != null)
-                    WalkScopeOfTypeReference(rule.Left);
-                if (rule.Right != null)
-                    WalkScopeOfTypeReference(rule.Right);
-                WalkCustomAttributesTypesScopes(rule);
             }
         }
 
@@ -401,14 +385,6 @@ namespace Mono.Linker
 
             switch (type)
             {
-                case AssociatedProjectionType projection:
-                    WalkScopeOfTypeReference(projection.Receiver);
-                    WalkMethodReference(projection.Declaration);
-                    foreach (var argument in projection.Arguments)
-                        WalkScopeOfTypeReference(argument);
-                    return;
-                case AssociatedSelfType:
-                    return;
                 case GenericInstanceType git:
                     WalkScopeOfTypeReference(git.ElementType);
                     foreach (var ga in git.GenericArguments)

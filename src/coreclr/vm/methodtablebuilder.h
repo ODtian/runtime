@@ -1399,7 +1399,6 @@ private:
         bool fNoSanityChecks;
         bool fSparse;                           // Set to true if a sparse interface is being used.
         bool fHasVirtualStaticMethods;          // Set to true if the interface type declares virtual static methods.
-        bool fHasAssociatedTypes;               // Includes associated declarations inherited by this interface.
 
         // Com Interop, ComWrapper classes extend from ComObject
         bool fIsComObjectType;                  // whether this class is an instance of ComObject class

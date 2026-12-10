@@ -452,6 +452,9 @@ void Module::Initialize(AllocMemTracker *pamTracker, LPCWSTR szName)
     m_Crst.Init(CrstModule);
     m_LookupTableCrst.Init(CrstModuleLookupTable, CrstFlags(CRST_UNSAFE_ANYMODE | CRST_DEBUGGER_THREAD));
     m_InstMethodHashTableCrst.Init(CrstInstMethodHashTable, CRST_REENTRANCY);
+    m_typeProjectionToken = mdTokenNil;
+    m_associatedTypeFlags = 0;
+    m_typeProjectionCache = NULL;
     m_ISymUnmanagedReaderCrst.Init(CrstISymUnmanagedReader, CRST_DEBUGGER_THREAD);
 
     AllocateMaps();

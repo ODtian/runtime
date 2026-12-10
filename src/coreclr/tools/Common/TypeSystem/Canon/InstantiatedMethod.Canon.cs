@@ -25,14 +25,6 @@ namespace Internal.TypeSystem
             {
                 bool instantiationChanged;
                 Instantiation canonInstantiation = Context.ConvertInstantiationToCanonForm(Instantiation, kind, out instantiationChanged);
-#if !TYPE_LOADER_IMPLEMENTATION
-                if (instantiationChanged)
-                {
-                    canonInstantiation = StandardCanonicalizationAlgorithm.KeepEvidenceSlots(Instantiation, canonInstantiation,
-                        GetTypicalMethodDefinition(), OwningType.Instantiation.Length);
-                    instantiationChanged = !canonInstantiation.Equals(Instantiation);
-                }
-#endif
                 MethodDesc openMethodOnCanonicalizedType = _methodDef.GetCanonMethodTarget(kind);
 
                 if (instantiationChanged || (openMethodOnCanonicalizedType != _methodDef))

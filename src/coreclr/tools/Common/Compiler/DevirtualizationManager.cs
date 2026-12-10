@@ -150,13 +150,6 @@ namespace ILCompiler
                                 return null;
 
                             case DefaultInterfaceMethodResolution.DefaultImplementation:
-                                if (dimMethod.OwningType.HasAssociatedTypes())
-                                {
-                                    // The dispatch slot supplies the body bound to the actual receiver.
-                                    devirtualizationDetail = CORINFO_DEVIRTUALIZATION_DETAIL.CORINFO_DEVIRTUALIZATION_FAILED_DIM;
-                                    return null;
-                                }
-
                                 if (declMethod != defaultInterfaceDispatchDeclMethod)
                                 {
                                     // Fail for variant default interface dispatch

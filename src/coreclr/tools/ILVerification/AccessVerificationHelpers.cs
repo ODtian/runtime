@@ -24,12 +24,6 @@ namespace ILVerify
             if (targetClass.IsGenericParameter || targetClass.IsSignatureVariable)
                 return true; // Generic parameters are always accessible
 
-            if (targetClass is AssociatedSignatureType associated)
-                return associated.Member == null ||
-                    currentClass.CanAccess(associated.Receiver) &&
-                    currentClass.CanAccess(associated.Member) &&
-                    currentClass.CanAccessInstantiation(associated.Arguments);
-
             if (targetClass.IsParameterizedType)
                 return currentClass.CanAccess(((ParameterizedType)targetClass).ParameterType);
 

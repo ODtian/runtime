@@ -14901,6 +14901,55 @@ namespace System.Runtime.CompilerServices
     {
         public InlineCallableAttribute() { }
     }
+    [System.AttributeUsageAttribute(System.AttributeTargets.GenericParameter, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class ExactGenericParameterAttribute : System.Attribute
+    {
+        public ExactGenericParameterAttribute() { }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Interface, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class AssociatedTypeSelfParameterAttribute : System.Attribute
+    {
+        public AssociatedTypeSelfParameterAttribute() { }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Class, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class AssociatedTypeAttribute : System.Attribute
+    {
+        public AssociatedTypeAttribute(string name, int sourceArity, bool isAbstract, int resultFlags = 0) { }
+        public string Name { get { throw null; } }
+        public int SourceArity { get { throw null; } }
+        public bool IsAbstract { get { throw null; } }
+        public int ResultFlags { get { throw null; } }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Method, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class AssociatedTypeBindingAttribute : System.Attribute
+    {
+        public AssociatedTypeBindingAttribute() { }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Method, AllowMultiple=true, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class TypeRuleSignatureAttribute : System.Attribute
+    {
+        public TypeRuleSignatureAttribute(byte kind, int flags) { }
+        public byte Kind { get { throw null; } }
+        public int Flags { get { throw null; } }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Method, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class TypeRuleSourceAttribute : System.Attribute
+    {
+        public TypeRuleSourceAttribute(string helperMethodName) { }
+        public string HelperMethodName { get { throw null; } }
+    }
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct TypeProjection<TReceiver, TDescriptor>
+        where TReceiver : allows ref struct
+        where TDescriptor : allows ref struct
+    {
+    }
     [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
     public partial interface IScopedExtensionWitness<TSelf> where TSelf : allows ref struct
     {

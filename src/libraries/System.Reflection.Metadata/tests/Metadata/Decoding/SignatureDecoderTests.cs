@@ -14,41 +14,6 @@ namespace System.Reflection.Metadata.Decoding.Tests
 {
     public partial class SignatureDecoderTests
     {
-        private sealed class ProjectionTypeProvider : OpaqueTokenTypeProvider, IAssociatedTypeProvider<string, DisassemblingGenericContext>
-        {
-            public string GetSelfType(DisassemblingGenericContext genericContext) => "self";
-
-            public string GetProjectionType(MetadataReader reader, DisassemblingGenericContext genericContext,
-                string receiver, EntityHandle member, ImmutableArray<string> arguments) =>
-                $"{receiver}.{MetadataTokens.GetToken(member):X8}({string.Join(",", arguments)})";
-        }
-
-        [Fact]
-        public unsafe void AssociatedTypeProjection()
-        {
-            var builder = new BlobBuilder();
-            var encoder = new SignatureTypeEncoder(builder);
-            var arguments = encoder.Projection(r => r.Self(), MetadataTokens.MemberReferenceHandle(2), 1);
-            arguments.AddArgument().Projection(r => r.Self(), MetadataTokens.MethodDefinitionHandle(3), 0);
-            var bytes = builder.ToArray();
-            Assert.Equal(new byte[] { 0x24, 0x23, 5, 1, 0x24, 0x23, 6, 0 }, bytes);
-            fixed (byte* start = bytes)
-            {
-                var decoder = new SignatureDecoder<string, DisassemblingGenericContext>(new ProjectionTypeProvider(), null, null);
-                var reader = new BlobReader(start, bytes.Length);
-                Assert.Equal("self.0A000002(self.06000003())", decoder.DecodeType(ref reader));
-                Assert.Equal(0, reader.RemainingBytes);
-                for (int size = 0; size < bytes.Length; size++)
-                {
-                    reader = new BlobReader(start, size);
-                    Assert.Throws<BadImageFormatException>(() => decoder.DecodeType(ref reader));
-                }
-                bytes[2] = 0;
-                reader = new BlobReader(start, bytes.Length);
-                Assert.Throws<BadImageFormatException>(() => decoder.DecodeType(ref reader));
-            }
-        }
-
         [Fact]
         public unsafe void VerifyMultipleOptionalModifiers()
         {

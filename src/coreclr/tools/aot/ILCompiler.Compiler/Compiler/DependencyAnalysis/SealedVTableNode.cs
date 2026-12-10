@@ -214,7 +214,7 @@ namespace ILCompiler.DependencyAnalysis
                             DefType providingInterfaceDefinitionType = (DefType)implMethod.OwningType;
                             implMethod = implMethod.InstantiateSignature(declType.Instantiation, Instantiation.Empty);
 
-                            MethodDesc canonImplMethod = factory.TypeSystemContext.GetDefaultInterfaceMethodTarget(implMethod, declType);
+                            MethodDesc canonImplMethod = implMethod.GetCanonMethodTarget(CanonicalFormKind.Specific);
                             if (canonImplMethod.IsCanonicalMethod(CanonicalFormKind.Any) && !canonImplMethod.Signature.IsStatic)
                             {
                                 // Canonical instance default interface methods need to go through a thunk that acquires the generic context from `this`.

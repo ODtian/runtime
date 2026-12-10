@@ -146,7 +146,6 @@ internal partial struct RuntimeTypeSystem_1 : IRuntimeTypeSystem
         UnsharedMethodInstantiation = 0x02,
         SharedMethodInstantiation = 0x03,
         WrapperStubWithInstantiations = 0x04,
-        HasSharedMethodDictionary = 0x08,
     }
 
     [Flags]

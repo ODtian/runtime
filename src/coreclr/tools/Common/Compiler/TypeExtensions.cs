@@ -488,12 +488,6 @@ namespace ILCompiler
                 if (methodInstantiation.Length != 0)
                     result = result.MakeInstantiatedMethod(methodInstantiation);
 
-#if !READYTORUN && !ILTRIM
-                if (!Unsafe.IsNullRef(ref staticResolution) && staticResolution == DefaultInterfaceMethodResolution.DefaultImplementation &&
-                    result.OwningType.HasAssociatedTypes() && !constrainedType.IsCanonicalSubtype(CanonicalFormKind.Any))
-                    return ((CompilerTypeSystemContext)constrainedType.Context).GetDefaultInterfaceMethodTarget(result, constrainedType);
-#endif
-
                 return result;
             }
 

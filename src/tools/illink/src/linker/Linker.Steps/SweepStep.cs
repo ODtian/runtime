@@ -369,9 +369,6 @@ namespace Mono.Linker.Steps
         protected void SweepCustomAttributes(TypeDefinition type)
         {
             bool removed = SweepCustomAttributes(type as ICustomAttributeProvider);
-            if (type.HasTypeRules)
-                foreach (var rule in type.TypeRules)
-                    SweepCustomAttributes(rule);
 
             if (removed && type.HasSecurity && ShouldSetHasSecurityToFalse(type, type))
                 type.HasSecurity = false;
@@ -380,9 +377,6 @@ namespace Mono.Linker.Steps
         protected void SweepCustomAttributes(MethodDefinition method)
         {
             bool removed = SweepCustomAttributes(method as ICustomAttributeProvider);
-            if (method.HasTypeRules)
-                foreach (var rule in method.TypeRules)
-                    SweepCustomAttributes(rule);
 
             if (removed && method.HasSecurity && ShouldSetHasSecurityToFalse(method, method))
                 method.HasSecurity = false;

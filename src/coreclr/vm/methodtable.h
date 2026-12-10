@@ -756,8 +756,6 @@ SystemVClassificationType CorInfoType2UnixAmd64Classification(CorElementType eeT
         SystemVClassificationTypeUnknown,               // ELEMENT_TYPE_CMOD_OPT
         SystemVClassificationTypeUnknown,               // ELEMENT_TYPE_INTERNAL
         SystemVClassificationTypeUnknown,               // ELEMENT_TYPE_CMOD_INTERNAL
-        SystemVClassificationTypeUnknown,               // ELEMENT_TYPE_SELF
-        SystemVClassificationTypeUnknown,               // ELEMENT_TYPE_PROJ
     };
 
     _ASSERTE(sizeof(toSystemVAmd64ClassificationTypeMap) == ELEMENT_TYPE_MAX);
@@ -1767,8 +1765,6 @@ public:
 
     inline BOOL HasVirtualStaticMethods() const;
     inline void SetHasVirtualStaticMethods();
-    BOOL HasAssociatedTypes() const { LIMITED_METHOD_DAC_CONTRACT; return GetFlag(enum_flag_HasAssociatedTypes); }
-    void SetHasAssociatedTypes() { LIMITED_METHOD_CONTRACT; SetFlag(enum_flag_HasAssociatedTypes); }
 
     void VerifyThatAllVirtualStaticMethodsAreImplemented();
 
@@ -2494,9 +2490,6 @@ public:
     MethodDesc *GetMethodDescForComInterfaceMethod(MethodDesc *pItfMD);
 #endif // FEATURE_COMINTEROP
 
-    MethodTable *FindAssociatedInterfaceMapping(MethodTable *pRequested, ClassLoadLevel level);
-    bool HasCompleteAssociatedTypeBindings(MethodTable *pRequested, ClassLoadLevel level);
-
     // Resolve virtual static interface method pInterfaceMD on this type.
     //
     // Specify allowNullResult to return NULL instead of throwing if the there is no implementation
@@ -2578,8 +2571,7 @@ public:
         MethodTable *pObjectMT,
         MethodDesc **ppDefaultMethod,
         FindDefaultInterfaceImplementationFlags findDefaultImplementationFlags,
-        ClassLoadLevel level = CLASS_LOADED,
-        MethodTable **selectedOwner = nullptr);
+        ClassLoadLevel level = CLASS_LOADED);
 #endif // DACCESS_COMPILE
 
     DispatchSlot FindDispatchSlot(UINT32 typeID, UINT32 slotNumber, BOOL throwOnConflict);
@@ -3879,7 +3871,7 @@ private:
         enum_flag_DynamicStatics            = 0x0002,
         enum_flag_HasDispatchMapSlot        = 0x0004,
 
-        enum_flag_HasAssociatedTypes        = 0x0008,
+        enum_flag_wflags2_unused_2          = 0x0008,
         //unused                            = 0x0010,
         enum_flag_IsIntrinsicType           = 0x0020,
         enum_flag_HasCctor                  = 0x0040,

@@ -6,6 +6,7 @@
 // ===========================================================================
 
 #include "common.h"
+#include "associatedtype.h"
 #include <inttypes.h>
 #include "jitinterface.h"
 #include "codeman.h"
@@ -388,8 +389,6 @@ CorInfoType CEEInfo::asCorInfoType(CorElementType eeType,
         CORINFO_TYPE_UNDEF,          // CMOD_OPT
         CORINFO_TYPE_UNDEF,          // INTERNAL
         CORINFO_TYPE_UNDEF,          // CMOD_INTERNAL
-        CORINFO_TYPE_UNDEF,          // SELF
-        CORINFO_TYPE_UNDEF,          // PROJ
         };
 
     _ASSERTE(sizeof(map) == ELEMENT_TYPE_MAX);
@@ -432,7 +431,7 @@ void CEEInfo::ConvToJitSig(
     CORINFO_MODULE_HANDLE scopeHnd,
     mdToken               token,
     SigTypeContext*       typeContext,
-    ConvToJitSigFlags     flags,
+    int                   flags,
     CORINFO_SIG_INFO *    sigRet)
 {
     CONTRACTL {
@@ -448,48 +447,28 @@ void CEEInfo::ConvToJitSig(
     static_assert(CORINFO_CALLCONV_HASTHIS == (CorInfoCallConv) IMAGE_CEE_CS_CALLCONV_HASTHIS);
 
     sig.GetSignature(&sigRet->pSig, &sigRet->cbSig);
-    if (sigRet->pSig != nullptr && sigRet->cbSig != 0 &&
-        (!typeContext->m_self.IsNull() || sigRet->cbSig == UINT32_MAX ||
-         memchr(sigRet->pSig, ELEMENT_TYPE_PROJ, sigRet->cbSig) || memchr(sigRet->pSig, ELEMENT_TYPE_SELF, sigRet->cbSig)))
+#ifndef DACCESS_COMPILE
+    if (sigRet->pSig != nullptr && sigRet->cbSig != 0 && scopeHnd != NULL && !IsDynamicScope(scopeHnd))
     {
-        // A JIT signature is copied between EE callbacks and holds only the ordinary
-        // class and method instantiations. Resolve dependent types before handing it off.
-        bool dependent = !typeContext->m_self.IsNull();
-        if (!dependent)
-        {
-            SigPointer scan(sig);
-            uint32_t count = 0;
-            if ((flags & CONV_TO_JITSIG_FLAGS_LOCALSIG) != 0)
-            {
-                uint32_t convention;
-                IfFailThrow(scan.GetCallingConvInfo(&convention));
-                if (convention != IMAGE_CEE_CS_CALLCONV_LOCAL_SIG)
-                    ThrowHR(COR_E_BADIMAGEFORMAT);
-                IfFailThrow(scan.GetData(&count));
-            }
-            else
-            {
-                IfFailThrow(scan.SkipMethodHeaderSignature(&count, false));
-                count++;
-            }
-            for (uint32_t i = 0; i < count && !dependent; i++)
-                IfFailThrow(scan.SkipExactlyOne(&dependent));
-        }
-        if (dependent)
+        Module* pSigModule = GetModule(scopeHnd);
+        bool isLocalSig = (flags & CONV_TO_JITSIG_FLAGS_LOCALSIG) != 0;
+        if (AssociatedType::SignatureContainsTypeProjection(pSigModule, sig, isLocalSig))
         {
             SigBuilder builder;
-            SigPointer input(sig);
-            input.ConvertToInternalSignature(GetModule(scopeHnd), typeContext, &builder, FALSE);
-            DWORD length;
-            const void *bytes = builder.GetSignature(&length);
+            AssociatedType::NormalizeJitSignature(pSigModule, sig, typeContext, isLocalSig, &builder);
+            DWORD length = 0;
+            const void* bytes = builder.GetSignature(&length);
             NewArrayHolder<BYTE> copy(new BYTE[length]);
             memcpy(copy.GetValue(), bytes, length);
-            m_normalizedSignatures.Append(copy.GetValue());
+            if (m_pNormalizedSignatures == nullptr)
+                m_pNormalizedSignatures = new SArray<BYTE*>();
+            m_pNormalizedSignatures->Append(copy.GetValue());
             sig = SigPointer(copy.GetValue(), length);
             copy.SuppressRelease();
             sig.GetSignature(&sigRet->pSig, &sigRet->cbSig);
         }
     }
+#endif
     sigRet->methodSignature = 0;
     sigRet->retTypeClass = 0;
     sigRet->retTypeSigClass = 0;
@@ -1602,10 +1581,6 @@ void CEEInfo::getFieldInfo (CORINFO_RESOLVED_TOKEN * pResolvedToken,
         {
             SigTypeContext typeContext;
             SigTypeContext::InitTypeContext(pCallerForSecurity, &typeContext);
-            // The access-check caller uses the declaration's open VAR/MVARs.
-            // SELF belongs to the selected implementation of the executing body.
-            if (auto binding = GetMethod(callerHandle)->GetBoundInterfaceContext())
-                typeContext.m_self = TypeHandle(binding->witness);
 
             SigPointer sigptr(pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec);
 
@@ -3111,35 +3086,6 @@ void CEEInfo::ComputeRuntimeLookupForSharedGenericToken(DictionaryEntryKind entr
 
     MethodDesc* pContextMD = pCallerMD;
     MethodTable* pContextMT = pContextMD->GetMethodTable();
-    auto writeDictionaryType = [&](SigPointer &type, Module *module, SigBuilder &output)
-    {
-        SigPointer probe(type);
-        bool dependent = false;
-        IfFailThrow(probe.SkipExactlyOne(&dependent));
-        if (!dependent)
-        {
-            type.ConvertToInternalExactlyOne(module, nullptr, &output);
-            return;
-        }
-
-        SigTypeContext execution(pContextMD);
-        SigTypeContext lexical(pContextMD->LoadTypicalMethodDefinition());
-        CQuickBytes classStorage, methodStorage;
-        auto symbolic = [](Instantiation actual, Instantiation formals, CQuickBytes &storage)
-        {
-            if (actual.GetNumArgs() != formals.GetNumArgs())
-                ThrowHR(COR_E_BADIMAGEFORMAT);
-            auto args = static_cast<TypeHandle *>(storage.AllocThrows(actual.GetNumArgs() * sizeof(TypeHandle)));
-            for (DWORD i = 0; i < actual.GetNumArgs(); i++)
-                args[i] = actual[i].IsCanonicalSubtype() ? formals[i] : actual[i];
-            return Instantiation(args, actual.GetNumArgs());
-        };
-        SigTypeContext reduction(symbolic(execution.m_classInst, lexical.m_classInst, classStorage),
-            symbolic(execution.m_methodInst, lexical.m_methodInst, methodStorage));
-        reduction.m_self = execution.m_self;
-        type.ConvertToInternalExactlyOne(module, &reduction, &output, TRUE, &lexical);
-    };
-
 
     // There is a pathological case where invalid IL references __Canon type directly, but there is no dictionary available to store the lookup.
     if (!pContextMD->IsSharedByGenericInstantiations())
@@ -3308,7 +3254,7 @@ NoSpecialCase:
             if (pResolvedToken->pTypeSpec != NULL)
             {
                 SigPointer sigptr(pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec);
-                writeDictionaryType(sigptr, pModule, sigBuilder);
+                sigptr.ConvertToInternalExactlyOne(pModule, NULL, &sigBuilder);
             }
             else
             {
@@ -3323,7 +3269,7 @@ NoSpecialCase:
         if (pConstrainedResolvedToken->pTypeSpec != NULL)
         {
             SigPointer sigptr(pConstrainedResolvedToken->pTypeSpec, pConstrainedResolvedToken->cbTypeSpec);
-            writeDictionaryType(sigptr, pModule, sigBuilder);
+            sigptr.ConvertToInternalExactlyOne(pModule, NULL, &sigBuilder);
         }
         else
         {
@@ -3340,7 +3286,7 @@ NoSpecialCase:
             if (pResolvedToken->pTypeSpec != NULL)
             {
                 SigPointer sigptr(pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec);
-                writeDictionaryType(sigptr, pModule, sigBuilder);
+                sigptr.ConvertToInternalExactlyOne(pModule, NULL, &sigBuilder);
             }
             else
             {
@@ -3418,7 +3364,7 @@ NoSpecialCase:
 
                 for (DWORD i = 0; i < nGenericMethodArgs; i++)
                 {
-                    writeDictionaryType(sigptr, pModule, sigBuilder);
+                    sigptr.ConvertToInternalExactlyOne(pModule, NULL, &sigBuilder);
                 }
             }
         }
@@ -3430,7 +3376,7 @@ NoSpecialCase:
             {
                  // Encode containing type
                 SigPointer sigptr(pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec);
-                writeDictionaryType(sigptr, pModule, sigBuilder);
+                sigptr.ConvertToInternalExactlyOne(pModule, NULL, &sigBuilder);
             }
             else
             {
@@ -5046,7 +4992,7 @@ void CEEInfo::getMethodSigInternal(
     CORINFO_METHOD_HANDLE ftnHnd,
     CORINFO_SIG_INFO *    sigRet,
     CORINFO_CLASS_HANDLE  owner,
-    SignatureKind signatureKind)
+    int                   signatureKind)
 {
     STANDARD_VM_CONTRACT;
 
@@ -5284,21 +5230,11 @@ void CEEInfo::getCallInfo(
     //
 
     MethodDesc * pTargetMD = pMDAfterConstraintResolution;
-    if (!pTargetMD->IsVirtual() && pTargetMD->IsInterface() && pTargetMD->IsIL())
-    {
-        MethodDesc *caller = GetMethod(callerHandle);
-        if (auto binding = caller->GetBoundInterfaceContext())
-        {
-            if (pTargetMD->GetMethodTable() == caller->GetMethodTable())
-                pTargetMD = InstantiatedMethodDesc::BindInterfaceBody(pTargetMD, pTargetMD->GetMethodTable(),
-                    binding->witness, binding->requested, pTargetMD->GetMethodInstantiation());
-        }
-    }
     DWORD dwTargetMethodAttrs = pTargetMD->GetAttrs();
 
     pResult->exactContextNeedsRuntimeLookup = (fIsStaticVirtualMethod && !fResolvedConstraint && !constrainedType.IsNull() && constrainedType.IsCanonicalSubtype());
 
-    if (pTargetMD->HasMethodInstantiation() || pTargetMD->GetBoundInterfaceContext())
+    if (pTargetMD->HasMethodInstantiation())
     {
         pResult->contextHandle = MAKE_METHODCONTEXT(pTargetMD);
         if (pTargetMD->GetMethodTable()->IsSharedByGenericInstantiations() || TypeHandle::IsCanonicalSubtypeInstantiation(pTargetMD->GetMethodInstantiation()))
@@ -5590,8 +5526,6 @@ void CEEInfo::getCallInfo(
 
             SigTypeContext typeContext;
             SigTypeContext::InitTypeContext(pCallerForSecurity, &typeContext);
-            if (auto binding = callerMethod->GetBoundInterfaceContext())
-                typeContext.m_self = TypeHandle(binding->witness);
             _ASSERTE(!typeContext.IsEmpty());
 
             //If the caller is generic, load the open type and resolve the token again.  Use that for the access

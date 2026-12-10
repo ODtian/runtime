@@ -128,10 +128,7 @@ namespace Internal.TypeVerifier
                             continue;
                         }
 
-                        var resolvedMethod = method.Signature.IsStatic
-                            ? type.ResolveInterfaceMethodToStaticVirtualMethodOnType(method)
-                            : type.ResolveInterfaceMethodTarget(method);
-                        if (resolvedMethod == null)
+                        if (type.ResolveInterfaceMethodTarget(method) is not MethodDesc resolvedMethod)
                         {
                             type.ResolveInterfaceMethodToDefaultImplementationOnType(method, out resolvedMethod);
                         }

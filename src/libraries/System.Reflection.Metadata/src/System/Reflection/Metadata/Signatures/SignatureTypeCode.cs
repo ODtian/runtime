@@ -164,9 +164,6 @@ namespace System.Reflection.Metadata
         /// </summary>
         OptionalModifier = CorElementType.ELEMENT_TYPE_CMOD_OPT,       // optional C modifier : E_T_CMOD_OPT <mdTypeRef/mdTypeDef>
 
-        Self = CorElementType.ELEMENT_TYPE_SELF,
-        Projection = CorElementType.ELEMENT_TYPE_PROJ,
-
         /// <summary>
         /// Precedes a type <see cref="EntityHandle"/> in signatures.
         /// </summary>

@@ -418,7 +418,6 @@ namespace System.Reflection.Metadata
         internal GenericParamTableReader GenericParamTable;
         internal MethodSpecTableReader MethodSpecTable;
         internal GenericParamConstraintTableReader GenericParamConstraintTable;
-        internal TypeRuleTableReader TypeRuleTable;
 
         // debug tables
         internal DocumentTableReader DocumentTable;
@@ -743,10 +742,6 @@ namespace System.Reflection.Metadata
 
             this.GenericParamConstraintTable = new GenericParamConstraintTableReader(rowCounts[(int)TableIndex.GenericParamConstraint], IsDeclaredSorted(TableMask.GenericParamConstraint), GetReferenceSize(rowCounts, TableIndex.GenericParam), typeDefOrRefRefSize, metadataTablesMemoryBlock, totalRequiredSize);
             totalRequiredSize += this.GenericParamConstraintTable.Block.Length;
-
-            TypeRuleTable = new TypeRuleTableReader(rowCounts[(int)TableIndex.TypeRule], IsDeclaredSorted(TableMask.TypeRule),
-                typeOrMethodDefRefSize, blobHeapRefSize, metadataTablesMemoryBlock, totalRequiredSize);
-            totalRequiredSize += TypeRuleTable.Block.Length;
 
             // debug tables:
             // Type-system metadata tables may be stored in a separate (external) metadata file.
@@ -1293,8 +1288,6 @@ namespace System.Reflection.Metadata
         {
             return new GenericParameterConstraint(this, handle);
         }
-
-        public TypeRule GetTypeRule(TypeRuleHandle handle) => new TypeRule(this, handle);
 
         public ManifestResource GetManifestResource(ManifestResourceHandle handle)
         {

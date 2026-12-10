@@ -3,7 +3,6 @@
 
 using System;
 using System.Reflection.Metadata;
-using System.Reflection.Metadata.Ecma335;
 using System.Diagnostics;
 using System.Text;
 using System.Collections.Generic;
@@ -18,7 +17,6 @@ namespace Internal.TypeSystem.Ecma
         private EcmaModule _ecmaModule;
         private BlobReader _reader;
         private ResolutionFailure _resolutionFailure;
-        private TypeDesc _associatedSelf;
 
         private Stack<int> _indexStack;
         private List<EmbeddedSignatureData> _embeddedSignatureDataList;
@@ -36,11 +34,10 @@ namespace Internal.TypeSystem.Ecma
             _resolutionFailure = null;
         }
 
-        public EcmaSignatureParser(EcmaModule ecmaModule, BlobReader reader, NotFoundBehavior notFoundBehavior, TypeDesc associatedSelf = null)
+        public EcmaSignatureParser(EcmaModule ecmaModule, BlobReader reader, NotFoundBehavior notFoundBehavior)
         {
             _notFoundBehavior = notFoundBehavior;
             _ecmaModule = ecmaModule;
-            _associatedSelf = associatedSelf;
             _tsc = ecmaModule.Context;
             _typeResolver = null;
             _reader = reader;
@@ -109,30 +106,6 @@ namespace Internal.TypeSystem.Ecma
 
         private TypeDesc ParseTypeImpl(SignatureTypeCode typeCode)
         {
-            if (typeCode == SignatureTypeCode.Self)
-                return _associatedSelf ?? AssociatedSignatureType.Get(_ecmaModule, null, null, Instantiation.Empty, false);
-            if (typeCode == SignatureTypeCode.Projection)
-            {
-                var receiver = ParseType();
-                int coded = _reader.ReadCompressedInteger();
-                int count = _reader.ReadCompressedInteger();
-                if (_ecmaModule == null || coded <= 1 || (coded >> 1) > 0xffffff ||
-                    (uint)count > ushort.MaxValue || count > _reader.RemainingBytes)
-                    throw new BadImageFormatException();
-                bool local = (coded & 1) == 0;
-                EntityHandle handle = local ? MetadataTokens.MethodDefinitionHandle(coded >> 1) : MetadataTokens.MemberReferenceHandle(coded >> 1);
-                var member = _ecmaModule.GetMethod(handle);
-                if (!member.OwningType.IsInterface || !member.IsVirtual || !member.Signature.IsStatic ||
-                    member.GetTypicalMethodDefinition() is not EcmaMethod descriptor ||
-                    (descriptor.Attributes & System.Reflection.MethodAttributes.SpecialName) == 0 ||
-                    !descriptor.Name.StartsWith("<AssociatedType>"u8) || !member.Signature.ReturnType.IsVoid ||
-                    member.Signature.Length != 0 || member.Signature.GenericParameterCount != count)
-                    throw new BadImageFormatException();
-                var args = new TypeDesc[count];
-                for (int i = 0; i < count; i++)
-                    args[i] = ParseType();
-                return AssociatedSignatureType.Get(_ecmaModule, receiver, member, new Instantiation(args), local);
-            }
             // Switch on the type.
             switch (typeCode)
             {
@@ -346,21 +319,6 @@ namespace Internal.TypeSystem.Ecma
             }
         }
 
-        internal TypeDesc ParseRuleOperand(Instantiation types, Instantiation methods)
-        {
-            var operand = ParseType();
-            if (_reader.RemainingBytes != 0)
-                throw new BadImageFormatException();
-            try
-            {
-                return operand.InstantiateSignature(types, methods);
-            }
-            catch (IndexOutOfRangeException e)
-            {
-                throw new BadImageFormatException("Type rule refers to an unbound generic parameter.", e);
-            }
-        }
-
         public TypeDesc ParseType()
         {
             if (_indexStack != null)
@@ -386,8 +344,6 @@ namespace Internal.TypeSystem.Ecma
             {
                 case SignatureTypeCode.Pointer:
                 case SignatureTypeCode.FunctionPointer:
-                case SignatureTypeCode.Projection:
-                case SignatureTypeCode.Self:
                 case SignatureTypeCode.Array:
                 case SignatureTypeCode.SZArray:
                 case SignatureTypeCode.GenericTypeInstance:

@@ -160,7 +160,6 @@ The System.Reflection.Metadata library is built-in as part of the shared framewo
     <Compile Include="System\Reflection\Metadata\TypeSystem\FieldDefinition.cs" />
     <Compile Include="System\Reflection\Metadata\TypeSystem\GenericParameter.cs" />
     <Compile Include="System\Reflection\Metadata\TypeSystem\GenericParameterConstraint.cs" />
-    <Compile Include="System\Reflection\Metadata\TypeSystem\TypeRule.cs" />
     <Compile Include="System\Reflection\Metadata\TypeSystem\HandleCollections.TypeSystem.cs" />
     <Compile Include="System\Reflection\Metadata\HandleComparer.cs" />
     <Compile Include="System\Reflection\Metadata\HandleKind.cs" />

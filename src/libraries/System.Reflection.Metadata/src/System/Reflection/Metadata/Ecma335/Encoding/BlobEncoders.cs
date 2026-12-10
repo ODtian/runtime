@@ -922,26 +922,6 @@ namespace System.Reflection.Metadata.Ecma335
         /// Encodes <see cref="bool"/>.
         /// </summary>
         public void Boolean() => WriteTypeCode(SignatureTypeCode.Boolean);
-        /// <summary>Encodes the implementation type in the current binding.</summary>
-        public void Self() => WriteTypeCode(SignatureTypeCode.Self);
-
-        /// <summary>Encodes an associated type projection and returns the encoder for its arguments.</summary>
-        public GenericTypeArgumentsEncoder Projection(Action<SignatureTypeEncoder> receiver, EntityHandle member, int argumentCount)
-        {
-            if (receiver is null)
-                Throw.ArgumentNull(nameof(receiver));
-            if (member.IsNil)
-                throw new ArgumentException(null, nameof(member));
-            if (unchecked((uint)argumentCount) > BlobWriterImpl.MaxCompressedIntegerValue)
-                throw new ArgumentOutOfRangeException(nameof(argumentCount));
-
-            int token = CodedIndex.MethodDefOrRef(member);
-            WriteTypeCode(SignatureTypeCode.Projection);
-            receiver(this);
-            Builder.WriteCompressedInteger(token);
-            Builder.WriteCompressedInteger(argumentCount);
-            return new GenericTypeArgumentsEncoder(Builder);
-        }
         /// <summary>
         /// Encodes <see cref="char"/>.
         /// </summary>

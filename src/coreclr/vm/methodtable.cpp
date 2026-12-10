@@ -5449,7 +5449,6 @@ MethodTable::FindDispatchImpl(
 
                 // Try exact match first
                 MethodDesc *pDefaultMethod = NULL;
-                MethodTable *selectedOwner = nullptr;
 
                 FindDefaultInterfaceImplementationFlags flags = FindDefaultInterfaceImplementationFlags::InstantiateFoundMethodDesc;
                 if (throwOnConflict)
@@ -5459,7 +5458,7 @@ MethodTable::FindDispatchImpl(
                     pIfcMD,     // the interface method being resolved
                     pIfcMT,     // the interface being resolved
                     &pDefaultMethod,
-                    flags, CLASS_LOADED, &selectedOwner);
+                    flags);
 
                 // If there's no exact match, try a variant match
                 if (!foundDefaultInterfaceImplementation && pIfcMT->HasVariance())
@@ -5469,7 +5468,7 @@ MethodTable::FindDispatchImpl(
                         pIfcMD,     // the interface method being resolved
                         pIfcMT,     // the interface being resolved
                         &pDefaultMethod,
-                        flags, CLASS_LOADED, &selectedOwner);
+                        flags);
                 }
 
                 if (foundDefaultInterfaceImplementation)
@@ -5489,17 +5488,11 @@ MethodTable::FindDispatchImpl(
                     else
                     {
                         // Now, construct a DispatchSlot to return in *pImplSlot
+                        DispatchSlot ds(pDefaultMethod->GetMethodEntryPoint());
+
                         if (pImplSlot != NULL)
                         {
-                            if (pIfcMT->HasAssociatedTypes() || selectedOwner->HasAssociatedTypes())
-                            {
-                                // Dynamic interface casts resolve against the returned interface view.
-                                // The view supplies SELF for this invocation. A projection
-                                // checks its own binding when the body actually needs it.
-                                pDefaultMethod = InstantiatedMethodDesc::BindInterfaceBody(pDefaultMethod, selectedOwner, this,
-                                    pIfcMT, pDefaultMethod->GetMethodInstantiation());
-                            }
-                            *pImplSlot = DispatchSlot(pDefaultMethod->GetMethodEntryPoint());
+                            *pImplSlot = ds;
                         }
 
                         return TRUE;
@@ -5738,8 +5731,7 @@ BOOL MethodTable::FindDefaultInterfaceImplementation(
     MethodTable *pInterfaceMT,
     MethodDesc **ppDefaultMethod,
     FindDefaultInterfaceImplementationFlags findDefaultImplementationFlags,
-    ClassLoadLevel level,
-    MethodTable **selectedOwner
+    ClassLoadLevel level
 )
 {
     CONTRACTL {
@@ -5915,8 +5907,6 @@ BOOL MethodTable::FindDefaultInterfaceImplementation(
     if (pBestCandidateMD != NULL)
     {
         *ppDefaultMethod = pBestCandidateMD;
-        if (selectedOwner)
-            *selectedOwner = pBestCandidateMT;
         return TRUE;
     }
 #else
@@ -6077,7 +6067,7 @@ MethodDesc * MethodTable::MapMethodDeclToMethodImpl(MethodDesc * pMDDecl)
     //
 
     // If it's not virtual, then it could not have been methodImpl'd.
-    if (pMDDecl->GetBoundInterfaceContext() || !pMDDecl->IsVirtual() ||
+    if (!pMDDecl->IsVirtual() ||
         // Is it a non-virtual call to the instantiating stub
         (pMT->IsValueType() && !pMDDecl->IsUnboxingStub()))
     {
@@ -8071,70 +8061,6 @@ MethodDesc *MethodTable::GetDefaultConstructor(BOOL forceBoxedEntryPoint /* = FA
 }
 
 //==========================================================================================
-MethodTable *MethodTable::FindAssociatedInterfaceMapping(MethodTable *pRequested, ClassLoadLevel level)
-{
-    if (this == pRequested)
-        return this;
-
-    MethodTable *pVariant = nullptr;
-    bool ambiguous = false;
-    auto it = IterateInterfaceMap();
-    while (it.Next())
-    {
-        if (!it.HasSameTypeDefAs(pRequested))
-            continue;
-
-        MethodTable *pActual = it.GetInterface(this, level);
-        if (pActual == pRequested)
-            return pActual;
-
-        if (pRequested->HasVariance() && TypeHandle(pActual).CanCastTo(TypeHandle(pRequested)))
-        {
-            ambiguous |= pVariant != nullptr && pVariant != pActual;
-            pVariant = pActual;
-        }
-    }
-    return ambiguous ? nullptr : pVariant;
-}
-
-bool MethodTable::HasCompleteAssociatedTypeBindings(MethodTable *pRequested, ClassLoadLevel level)
-{
-    MethodTable *pMapping = FindAssociatedInterfaceMapping(pRequested, level);
-    if (pMapping == nullptr)
-        return false;
-
-    auto hasBindings = [&](MethodTable *pInterface)
-    {
-        IntroducedMethodIterator it(pInterface, FALSE);
-        for (; it.IsValid(); it.Next())
-        {
-            MethodDesc *pDeclaration = it.GetMethodDesc();
-            if (!pDeclaration->IsStatic() || !pDeclaration->IsVirtual() || !IsMdSpecialName(pDeclaration->GetAttrs()) ||
-                strncmp(pDeclaration->GetName(), "<AssociatedType>", 16) != 0)
-            {
-                continue;
-            }
-
-            BOOL unique = TRUE;
-            MethodDesc *pBody = ResolveVirtualStaticMethod(pInterface, pDeclaration,
-                ResolveVirtualStaticMethodFlags::AllowNullResult, &unique, level);
-            if (pBody == nullptr || !unique || pBody->IsAbstract())
-                return false;
-        }
-        return true;
-    };
-
-    if (!hasBindings(pMapping))
-        return false;
-    auto it = pMapping->IterateInterfaceMap();
-    while (it.Next())
-    {
-        if (!hasBindings(it.GetInterface(pMapping, level)))
-            return false;
-    }
-    return true;
-}
-
 // Finds the (non-unboxing) MethodDesc that implements the interface virtual static method pInterfaceMD.
 MethodDesc *
 MethodTable::ResolveVirtualStaticMethod(
@@ -8275,14 +8201,6 @@ MethodTable::ResolveVirtualStaticMethod(
                         else
                             *uniqueResolution = haveUniqueDefaultImplementation;
                     }
-                    if (haveUniqueDefaultImplementation && instantiateMethodParameters && !verifyImplemented &&
-                        pMDDefaultImpl != nullptr && !pMDDefaultImpl->IsAbstract() &&
-                        !ContainsGenericVariables() && !IsSharedByGenericInstantiations() &&
-                        (pInterfaceType->HasAssociatedTypes() || pMDDefaultImpl->GetMethodTable()->HasAssociatedTypes()))
-                    {
-                        return InstantiatedMethodDesc::BindInterfaceBody(pMDDefaultImpl, pMDDefaultImpl->GetMethodTable(),
-                            this, pInterfaceType, pMDDefaultImpl->GetMethodInstantiation());
-                    }
                     return pMDDefaultImpl;
                 }
 
@@ -8299,8 +8217,6 @@ MethodTable::ResolveVirtualStaticMethod(
         // Default implementation logic, which only kicks in for default implementations when looking up on an exact interface target
         if (!pInterfaceMD->IsAbstract() && !(this == g_pCanonMethodTableClass) && !IsSharedByGenericInstantiations())
         {
-            if (instantiateMethodParameters && !verifyImplemented && !ContainsGenericVariables() && pInterfaceType->HasAssociatedTypes())
-                return InstantiatedMethodDesc::BindInterfaceBody(pInterfaceMD, pInterfaceType, this, pInterfaceType, pInterfaceMD->GetMethodInstantiation());
             return pInterfaceMD->FindOrCreateAssociatedMethodDesc(pInterfaceMD, pInterfaceType, FALSE, pInterfaceMD->GetMethodInstantiation(), FALSE);
         }
     }

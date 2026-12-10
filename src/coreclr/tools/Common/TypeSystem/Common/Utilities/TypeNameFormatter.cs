@@ -38,9 +38,6 @@ namespace Internal.TypeSystem
                 case TypeFlags.SignatureMethodVariable:
                     AppendName(sb, (SignatureMethodVariable)type);
                     return;
-                case TypeFlags.AssociatedType:
-                    sb.Append(type.ToString());
-                    return;
                 default:
                     Debug.Assert(type.IsDefType);
                     AppendName(sb, (DefType)type);

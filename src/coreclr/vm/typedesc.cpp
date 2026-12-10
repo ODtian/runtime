@@ -1637,14 +1637,6 @@ BOOL TypeVarTypeDesc::SatisfiesConstraints(SigTypeContext *pTypeContextOfConstra
                                                                               ClassLoader::LoadTypes,
                                                                               CLASS_DEPENDENCIES_LOADED);
 
-        if (!thArg.IsGenericVariable() && !thArg.ContainsGenericVariables() &&
-            thConstraint.IsInterface() && thConstraint.AsMethodTable()->HasAssociatedTypes())
-        {
-            if (thArg.IsTypeDesc() ||
-                !thArg.AsMethodTable()->HasCompleteAssociatedTypeBindings(thConstraint.AsMethodTable(), CLASS_DEPENDENCIES_LOADED))
-                return FALSE;
-        }
-
         // System.Object constraint will be always satisfied - even if argList is empty
         if (!thConstraint.IsObjectType())
         {

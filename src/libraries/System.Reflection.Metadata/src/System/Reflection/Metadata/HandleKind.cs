@@ -31,7 +31,6 @@ namespace System.Reflection.Metadata
         GenericParameter = (byte)HandleType.GenericParam,
         MethodSpecification = (byte)HandleType.MethodSpec,
         GenericParameterConstraint = (byte)HandleType.GenericParamConstraint,
-        TypeRule = (byte)HandleType.TypeRule,
         ManifestResource = (byte)HandleType.ManifestResource,
 
         // Debug handles

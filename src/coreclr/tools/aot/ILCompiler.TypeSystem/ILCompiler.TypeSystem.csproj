@@ -18,20 +18,8 @@
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <Configurations>Debug;Release;Checked</Configurations>
     <IsTrimmable>true</IsTrimmable>
-    <DefineConstants>$(DefineConstants);FEATURE_ASSOCIATED_TYPE_COMPILER</DefineConstants>
     <NoWarn>$(NoWarn);CA1859</NoWarn>
   </PropertyGroup>
-
-  <ItemGroup>
-    <Compile Include="..\..\Common\TypeSystem\Ecma\AssociatedSignatureType.cs" />
-    <ProjectReference Include="$(LibrariesProjectRoot)\System.Reflection.Metadata\src\System.Reflection.Metadata.csproj" />
-  </ItemGroup>
-  <!-- The installed framework's metadata reader does not yet support TypeRule. -->
-  <Target Name="KeepInTreeMetadataReader" BeforeTargets="CollectPrunePackageReferences" DependsOnTargets="AddPrunePackageReferences">
-    <ItemGroup>
-      <PrunePackageReference Remove="System.Reflection.Metadata" />
-    </ItemGroup>
-  </Target>
 
   <ItemGroup Label="Embedded Resources">
     <EmbeddedResource Include="..\..\Common\TypeSystem\Common\Properties\Resources.resx">

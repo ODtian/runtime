@@ -184,7 +184,6 @@ namespace System.Reflection.Metadata.Ecma335
                 TableIndex.ManifestResource,
                 TableIndex.GenericParam,
                 TableIndex.GenericParamConstraint,
-                TableIndex.TypeRule,
                 TableIndex.MethodSpec);
 
             HasFieldMarshalCodedIndexIsSmall = IsReferenceSmall(1, TableIndex.Field, TableIndex.Param);
@@ -229,7 +228,6 @@ namespace System.Reflection.Metadata.Ecma335
                 TableIndex.ManifestResource,
                 TableIndex.GenericParam,
                 TableIndex.GenericParamConstraint,
-                TableIndex.TypeRule,
                 TableIndex.MethodSpec,
                 TableIndex.Document,
                 TableIndex.LocalScope,
@@ -317,7 +315,6 @@ namespace System.Reflection.Metadata.Ecma335
             size += GetTableSize(TableIndex.GenericParam, 4 + typeOrMethodDefCodedIndexSize + stringReferenceSize);
             size += GetTableSize(TableIndex.MethodSpec, methodDefOrRefCodedIndexSize + blobReferenceSize);
             size += GetTableSize(TableIndex.GenericParamConstraint, genericParamReferenceSize + typeDefOrRefCodedIndexSize);
-            size += GetTableSize(TableIndex.TypeRule, typeOrMethodDefCodedIndexSize + 4 + 2 * blobReferenceSize);
 
             size += GetTableSize(TableIndex.Document, blobReferenceSize + guidReferenceSize + blobReferenceSize + guidReferenceSize);
             size += GetTableSize(TableIndex.MethodDebugInformation, documentReferenceSize + blobReferenceSize);

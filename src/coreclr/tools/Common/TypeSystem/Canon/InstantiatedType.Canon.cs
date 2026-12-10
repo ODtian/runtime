@@ -30,9 +30,6 @@ namespace Internal.TypeSystem
             if (needsChange)
             {
                 MetadataType openType = (MetadataType)GetTypeDefinition();
-#if !TYPE_LOADER_IMPLEMENTATION
-                canonInstantiation = StandardCanonicalizationAlgorithm.KeepEvidenceSlots(Instantiation, canonInstantiation, openType, 0);
-#endif
                 return Context.GetInstantiatedType(openType, canonInstantiation);
             }
 

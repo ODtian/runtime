@@ -731,7 +731,7 @@ class SigParser
         // Advances the pointer to the first data after the element type.
         //------------------------------------------------------------------------
         __checkReturn
-        HRESULT SkipExactlyOne(bool *hasAssociatedType = nullptr);
+        HRESULT SkipExactlyOne();
 
         //------------------------------------------------------------------------
         // Skip only the method header of the signature, not the signature of
@@ -744,7 +744,7 @@ class SigParser
         // Skip a sub signature (as immediately follows an ELEMENT_TYPE_FNPTR).
         //------------------------------------------------------------------------
         __checkReturn
-        HRESULT SkipSignature(bool *hasAssociatedType = nullptr);
+        HRESULT SkipSignature();
 
 public:
 

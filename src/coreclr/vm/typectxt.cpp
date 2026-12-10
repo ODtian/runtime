@@ -33,8 +33,6 @@ void SigTypeContext::InitTypeContext(MethodDesc *md, Instantiation exactClassIns
         pRes->m_classInst = exactClassInst;
     }
     pRes->m_methodInst = exactMethodInst;
-    auto binding = md->GetBoundInterfaceContext();
-    pRes->m_self = binding ? TypeHandle(binding->witness) : TypeHandle();
 }
 
 void SigTypeContext::InitTypeContext(MethodDesc *md, SigTypeContext *pRes)
@@ -58,8 +56,6 @@ void SigTypeContext::InitTypeContext(MethodDesc *md, SigTypeContext *pRes)
         pRes->m_classInst = pMT->GetInstantiation();
     }
     pRes->m_methodInst = md->GetMethodInstantiation();
-    auto binding = md->GetBoundInterfaceContext();
-    pRes->m_self = binding ? TypeHandle(binding->witness) : TypeHandle();
 }
 
 void SigTypeContext::InitTypeContext(MethodDesc *md, TypeHandle declaringType, SigTypeContext *pRes)
@@ -89,8 +85,6 @@ void SigTypeContext::InitTypeContext(MethodDesc *md, TypeHandle declaringType, S
             pRes->m_classInst = declaringType.GetInstantiationOfParentClass(pMDMT);
         }
         pRes->m_methodInst = md->GetMethodInstantiation();
-        auto binding = md->GetBoundInterfaceContext();
-        pRes->m_self = binding ? TypeHandle(binding->witness) : TypeHandle();
     }
 }
 
@@ -172,8 +166,6 @@ void SigTypeContext::InitTypeContext(MethodDesc *md, TypeHandle declaringType, I
         }
     }
     pRes->m_methodInst = !exactMethodInst.IsEmpty() ? exactMethodInst : md->GetMethodInstantiation();
-    auto binding = md->GetBoundInterfaceContext();
-    pRes->m_self = binding ? TypeHandle(binding->witness) : TypeHandle();
 }
 #endif // !DACCESS_COMPILE
 
@@ -226,7 +218,7 @@ const SigTypeContext * SigTypeContext::GetOptionalTypeContext(MethodDesc *md, Ty
     CONTRACTL_END;
 
     _ASSERTE(md);
-    if (md->GetBoundInterfaceContext() || md->HasClassOrMethodInstantiation() || md->GetMethodTable()->IsArray())
+    if (md->HasClassOrMethodInstantiation()  || md->GetMethodTable()->IsArray())
     {
         SigTypeContext::InitTypeContext(md, declaringType,pRes);
         return pRes;
@@ -304,8 +296,6 @@ BOOL SigTypeContext::IsValidTypeOnlyInstantiationOf(const SigTypeContext *pCtxTy
 BOOL SigTypeContext::Equal(const SigTypeContext *pCtx1, const SigTypeContext *pCtx2)
 {
     WRAPPER_NO_CONTRACT;
-    if (pCtx1->m_self != pCtx2->m_self)
-        return FALSE;
 
     // Compare class inst counts
     if (pCtx1->m_classInst.GetNumArgs() != pCtx2->m_classInst.GetNumArgs())

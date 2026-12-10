@@ -50,8 +50,6 @@ namespace ILCompiler.DependencyAnalysis
 
             foreach (MethodDesc method in factory.MetadataManager.GetExactMethodHashtableEntries())
             {
-                var bound = method as CompilerTypeSystemContext.AssociatedInterfaceBody;
-                MethodDesc definition = bound?.Body ?? method;
                 // Get the method pointer vertex
 
                 bool getUnboxingStub = method.OwningType.IsValueType && !method.Signature.IsStatic;
@@ -67,19 +65,14 @@ namespace ILCompiler.DependencyAnalysis
                 // Get a vertex sequence for the method instantiation args if any
 
                 VertexSequence arguments = new VertexSequence();
-                foreach (var arg in definition.Instantiation)
+                foreach (var arg in method.Instantiation)
                 {
                     ISymbolNode argNode = factory.NecessaryTypeSymbol(arg);
                     arguments.Append(nativeWriter.GetUnsignedConstant(_externalReferences.GetIndex(argNode)));
                 }
 
-                // A bound default GVM uses the same table with one extra argument,
-                // the exact implementing type. Unqualified lookups never match it.
-                if (bound != null)
-                    arguments.Append(nativeWriter.GetUnsignedConstant(_externalReferences.GetIndex(factory.NecessaryTypeSymbol(bound.Self))));
-
                 int flags = 0;
-                MethodDesc methodForMetadata = GetMethodForMetadata(definition, out bool isAsyncVariant, out bool isReturnDroppingAsyncThunk);
+                MethodDesc methodForMetadata = GetMethodForMetadata(method, out bool isAsyncVariant, out bool isReturnDroppingAsyncThunk);
                 if (isAsyncVariant)
                     flags |= GenericMethodsHashtableConstants.IsAsyncVariant; // Same flag as the other hashtable! Readers are shared.
                 if (isReturnDroppingAsyncThunk)
@@ -110,8 +103,6 @@ namespace ILCompiler.DependencyAnalysis
         public static void GetExactMethodInstantiationDependenciesForMethod(ref DependencyList dependencies, NodeFactory factory, MethodDesc method)
         {
             dependencies ??= new DependencyList();
-            var bound = method as CompilerTypeSystemContext.AssociatedInterfaceBody;
-            MethodDesc definition = bound?.Body ?? method;
 
             // Method entry point dependency
             bool getUnboxingStub = method.OwningType.IsValueType && !method.Signature.IsStatic;
@@ -123,13 +114,10 @@ namespace ILCompiler.DependencyAnalysis
             dependencies.Add(new DependencyListEntry(factory.NecessaryTypeSymbol(method.OwningType), "Exact method instantiation entry"));
 
             // Get native layout dependencies for the method instantiation args
-            foreach (var arg in definition.Instantiation)
+            foreach (var arg in method.Instantiation)
                 dependencies.Add(new DependencyListEntry(factory.NecessaryTypeSymbol(arg), "Exact method instantiation entry"));
 
-            if (bound != null)
-                dependencies.Add(new DependencyListEntry(factory.NecessaryTypeSymbol(bound.Self), "Exact implementing type"));
-
-            factory.MetadataManager.GetNativeLayoutMetadataDependencies(ref dependencies, factory, GetMethodForMetadata(definition, out _, out _));
+            factory.MetadataManager.GetNativeLayoutMetadataDependencies(ref dependencies, factory, GetMethodForMetadata(method, out _, out _));
         }
 
         private static MethodDesc GetMethodForMetadata(MethodDesc method, out bool isAsyncVariant, out bool isReturnDroppingAsyncThunk)

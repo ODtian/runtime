@@ -50,7 +50,6 @@ namespace System.Reflection.Metadata.Ecma335
         GenericParam = 0x2A,
         MethodSpec = 0x2B,
         GenericParamConstraint = 0x2C,
-        TypeRule = 0x2D,
 
         // debug tables:
         Document = 0x30,

@@ -2568,40 +2568,6 @@ namespace System.Reflection.Metadata.Ecma335
         }
     }
 
-    internal readonly struct TypeRuleTableReader
-    {
-        internal readonly int RowSize;
-        internal readonly MemoryBlock Block;
-        private readonly int _kindOffset;
-        private readonly int _rightOffset;
-        private readonly bool _smallParent;
-        private readonly bool _smallBlob;
-
-        internal TypeRuleTableReader(int rowCount, bool declaredSorted, int parentSize, int blobSize,
-            MemoryBlock tables, int offset)
-        {
-            _smallParent = parentSize == 2;
-            _smallBlob = blobSize == 2;
-            _kindOffset = parentSize;
-            _rightOffset = parentSize + 4 + blobSize;
-            RowSize = _rightOffset + blobSize;
-            Block = tables.GetMemoryBlockAt(offset, RowSize * rowCount);
-            if (!declaredSorted && !Block.IsOrderedByReferenceAscending(RowSize, 0, _smallParent))
-            {
-                Throw.TableNotSorted(TableIndex.TypeRule);
-            }
-        }
-
-        internal EntityHandle GetParent(int row) =>
-            TypeOrMethodDefTag.ConvertToHandle(Block.PeekTaggedReference((row - 1) * RowSize, _smallParent));
-        internal TypeRuleKind GetKind(int row) => (TypeRuleKind)Block.PeekUInt16((row - 1) * RowSize + _kindOffset);
-        internal ushort GetFlags(int row) => Block.PeekUInt16((row - 1) * RowSize + _kindOffset + 2);
-        internal BlobHandle GetLeft(int row) =>
-            BlobHandle.FromOffset(Block.PeekHeapReference((row - 1) * RowSize + _kindOffset + 4, _smallBlob));
-        internal BlobHandle GetRight(int row) =>
-            BlobHandle.FromOffset(Block.PeekHeapReference((row - 1) * RowSize + _rightOffset, _smallBlob));
-    }
-
     internal readonly struct GenericParamConstraintTableReader
     {
         internal readonly int NumberOfRows;

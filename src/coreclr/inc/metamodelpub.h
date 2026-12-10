@@ -1515,20 +1515,6 @@ public:
     };
 };
 
-class TypeRuleRec
-{
-public:
-    enum {
-        COL_Parent,
-        COL_Kind,
-        COL_Flags,
-        COL_Left,
-        COL_Right,
-        COL_COUNT,
-        COL_KEY = COL_Parent
-    };
-};
-
 #ifdef FEATURE_METADATA_EMIT_PORTABLE_PDB
 /* Portable PDB tables */
 // -- Dummy records to fill the gap to 0x30
@@ -1540,6 +1526,7 @@ public:
         COL_KEY
     };
 };
+class Dummy1Rec : public DummyRec {};
 class Dummy2Rec : public DummyRec {};
 class Dummy3Rec : public DummyRec {};
 
@@ -1704,12 +1691,12 @@ public:
     MiniMdTable(NestedClass)    \
     MiniMdTable(GenericParam)     \
     MiniMdTable(MethodSpec)     \
-    MiniMdTable(GenericParamConstraint) \
-    MiniMdTable(TypeRule)
+    MiniMdTable(GenericParamConstraint)
 
 #ifdef FEATURE_METADATA_EMIT_PORTABLE_PDB
 #define PortablePdbMiniMdTables() \
     /* Dummy tables to fill the gap to 0x30 */ \
+    MiniMdTable(Dummy1)                             /* 0x2D */ \
     MiniMdTable(Dummy2)                             /* 0x2E */ \
     MiniMdTable(Dummy3)                             /* 0x2F */ \
     /* Actual portable PDB tables */ \
@@ -1734,7 +1721,7 @@ enum {
     TBL_COUNT,                              // Highest table.
     TBL_COUNT_V1 = TBL_NestedClass + 1,    // Highest table in v1.0 database
 #ifndef FEATURE_METADATA_EMIT_PORTABLE_PDB
-    TBL_COUNT_V2 = TBL_TypeRule + 1 // Highest in v2.0 database
+    TBL_COUNT_V2 = TBL_GenericParamConstraint + 1 // Highest in v2.0 database
 #else
     TBL_COUNT_V2 = TBL_ImportScope + 1 // Highest in portable PDB database
 #endif

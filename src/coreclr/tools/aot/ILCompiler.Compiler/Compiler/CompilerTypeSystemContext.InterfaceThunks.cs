@@ -2,11 +2,9 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
-using System.Collections.Concurrent;
 
 using Internal.Text;
 using Internal.TypeSystem;
-using Internal.TypeSystem.Ecma;
 using Internal.IL;
 using Internal.IL.Stubs;
 
@@ -65,58 +63,6 @@ namespace ILCompiler
     // Contains functionality related to instantiating thunks for default interface methods
     public partial class CompilerTypeSystemContext
     {
-        private readonly ConcurrentDictionary<(MethodDesc Body, TypeDesc Self), MethodDesc> _associatedInterfaceBodies = new();
-
-        internal MethodDesc GetDefaultInterfaceMethodTarget(MethodDesc body, TypeDesc self)
-        {
-            if (!body.OwningType.HasAssociatedTypes() || body.Name.StartsWith("<AssociatedType>"u8))
-                return body.GetCanonMethodTarget(CanonicalFormKind.Specific);
-
-            return _associatedInterfaceBodies.GetOrAdd((body, self), static key => new AssociatedInterfaceBody(key.Body, key.Self));
-        }
-
-        // Interface dispatch supplies the same boxed receiver as for any other default
-        // implementation. Only the IL compilation context differs between these bodies.
-        internal sealed class AssociatedInterfaceBody : ILStubMethod
-        {
-            internal MethodDesc Body { get; }
-            internal TypeDesc Self { get; }
-
-            internal AssociatedInterfaceBody(MethodDesc body, TypeDesc self)
-            {
-                Body = body;
-                Self = self;
-            }
-
-            public override TypeDesc OwningType => Body.OwningType;
-            public override TypeSystemContext Context => Body.Context;
-            public override Utf8Span Name => Body.Name;
-            public override string DiagnosticName => Body.DiagnosticName;
-            public override MethodSignature Signature => InstantiatedMethodIL.BindInterfaceBodySignature(Body.Signature, Self);
-
-            public override MethodIL EmitIL()
-            {
-                var body = (EcmaMethod)Body.GetTypicalMethodDefinition();
-                return new InstantiatedMethodIL(this, EcmaMethodIL.Create(body), Body, Self, BindInterfaceHelper);
-            }
-
-            private MethodDesc BindInterfaceHelper(MethodDesc method)
-            {
-                if (!method.IsVirtual && method.OwningType == Body.OwningType)
-                    return ((CompilerTypeSystemContext)Context).GetDefaultInterfaceMethodTarget(method, Self);
-                return method;
-            }
-
-            protected override int ClassCode => 0x49E37B12;
-
-            protected override int CompareToImpl(MethodDesc other, TypeSystemComparer comparer)
-            {
-                var bound = (AssociatedInterfaceBody)other;
-                int comparison = comparer.Compare(Self, bound.Self);
-                return comparison != 0 ? comparison : comparer.Compare(Body, bound.Body);
-            }
-        }
-
         /// <summary>
         /// For a shared (canonical) default interface method, gets a method that can be used to call the
         /// method on a specific implementing class.

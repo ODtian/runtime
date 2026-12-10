@@ -496,12 +496,13 @@ public:
     inline static mdToken decodeToken(mdToken val, const mdToken rTokens[], ULONG32 cTokens)
     {
         //<TODO>@FUTURE: make compile-time calculation</TODO>
-        ULONG32 ix = val & ((1u << m_cb[cTokens]) - 1);
-        RID rid = val >> m_cb[cTokens];
-        if (ix >= cTokens || RidFromToken(rid) != rid ||
-            (rTokens == mdtCustomAttributeType && ix != 2 && ix != 3))
-            return mdTokenNil;
-        return TokenFromRid(rid, rTokens[ix]);
+        ULONG32 ix = (ULONG32)(val & ~(-1 << m_cb[cTokens]));
+        // If the coded token has an invalid table index, return the first entry
+        //  from the array of valid token types.  It would be preferable to
+        //  return an error or to raise an exception.
+        if (ix >= cTokens)
+            return rTokens[0];
+        return TokenFromRid(val >> m_cb[cTokens], rTokens[ix]);
     }
     static const int m_cb[];
 
@@ -535,7 +536,7 @@ public:
     //*****************************************************************************
     static const mdToken mdtTypeDefOrRef[3];
     static const mdToken mdtHasConstant[3];
-    static const mdToken mdtHasCustomAttribute[23];
+    static const mdToken mdtHasCustomAttribute[24];
     static const mdToken mdtHasFieldMarshal[2];
     static const mdToken mdtHasDeclSecurity[3];
     static const mdToken mdtMemberRefParent[5];
@@ -1134,8 +1135,6 @@ public:
         const void *pBlob;
         ULONG      cbSize;
         IfFailRet(GetCustomAttributeRecord(RidFromToken(cv), &pRec));
-        if (IsNilToken(getParentOfCustomAttribute(pRec)))
-            return CLDB_E_FILE_CORRUPT;
         if (ptkObj)
             *ptkObj = getParentOfCustomAttribute(pRec);
         if (ptkType)
@@ -1441,9 +1440,6 @@ public:
             break;
         case mdtCustomAttribute:
             ulCount = getCountCustomAttributes();
-            break;
-        case mdtTypeRule:
-            ulCount = getCountTypeRules();
             break;
         case mdtModule:
             ulCount = getCountModules();
@@ -1988,55 +1984,6 @@ public:
     mdToken _GETTKN(GenericParamConstraint,Owner,mdtGenericParam);
     mdToken _GETCDTKN(GenericParamConstraint,Constraint,mdtTypeDefOrRef);
 
-    mdToken _GETCDTKN(TypeRule,Parent,mdtTypeOrMethodDef);
-    ULONG _GETRID(TypeRule,Kind);
-    ULONG _GETRID(TypeRule,Flags);
-    _GETSIGBLOB(TypeRule,Left);
-    _GETSIGBLOB(TypeRule,Right);
-
-    HRESULT getTypeRulesForParent(mdToken parent, RID *end, RID *start)
-    {
-        if ((TypeFromToken(parent) != mdtTypeDef && TypeFromToken(parent) != mdtMethodDef) || IsNilToken(parent))
-            return META_E_BAD_INPUT_PARAMETER;
-        ULONG key = encodeToken(RidFromToken(parent), TypeFromToken(parent), mdtTypeOrMethodDef, ARRAY_SIZE(mdtTypeOrMethodDef));
-        return SearchTableForMultipleRows(TBL_TypeRule, _COLDEF(TypeRule,Parent), key, end, start);
-    }
-
-    HRESULT getTypeRuleProps(mdTypeRule token, MDTypeRule *rule)
-    {
-        if (TypeFromToken(token) != mdtTypeRule || IsNilToken(token))
-            return META_E_BAD_INPUT_PARAMETER;
-        TypeRuleRec *rec;
-        HRESULT hr = GetTypeRuleRecord(RidFromToken(token), &rec);
-        IfFailRet(hr);
-        rule->parent = getParentOfTypeRule(rec);
-        rule->kind = static_cast<CorTypeRuleKind>(getKindOfTypeRule(rec));
-        rule->flags = static_cast<uint16_t>(getFlagsOfTypeRule(rec));
-        ULONG cbLeft, cbRight;
-        IfFailRet(getLeftOfTypeRule(rec, &rule->left, &cbLeft));
-        IfFailRet(getRightOfTypeRule(rec, &rule->right, &cbRight));
-        rule->cbLeft = cbLeft;
-        rule->cbRight = cbRight;
-        if (IsNilToken(rule->parent) ||
-            (rule->cbLeft == 0 && getIX(rec, _COLDEF(TypeRule,Left)) != 0) ||
-            (rule->cbRight == 0 && getIX(rec, _COLDEF(TypeRule,Right)) != 0))
-            return CLDB_E_FILE_CORRUPT;
-        switch (rule->kind)
-        {
-            case trBinding:
-                return (TypeFromToken(rule->parent) == mdtMethodDef && rule->cbLeft == 0 && rule->cbRight != 0 && rule->flags == 0) ? S_OK : CLDB_E_FILE_CORRUPT;
-            case trEqual:
-                return (rule->cbLeft != 0 && rule->cbRight != 0 && rule->flags == 0) ? S_OK : CLDB_E_FILE_CORRUPT;
-            case trSubtype:
-                return (rule->cbRight != 0 && rule->flags == 0) ? S_OK : CLDB_E_FILE_CORRUPT;
-            case trSpecial:
-                return (rule->cbRight == 0 && (rule->flags & ~0x13c) == 0 &&
-                    !((rule->flags & 4) != 0 && (rule->flags & (8 | 0x100)) != 0)) ? S_OK : CLDB_E_FILE_CORRUPT;
-            default:
-                return CLDB_E_FILE_CORRUPT;
-        }
-    }
-
     BOOL SupportsGenerics()
     {
         // Only 2.0 of the metadata support generics
@@ -2123,9 +2070,6 @@ public:
                 break;
             case mdtGenericParamConstraint:
                 bRet = (rid <= getCountGenericParamConstraints());
-                break;
-            case mdtTypeRule:
-                bRet = (rid <= getCountTypeRules());
                 break;
             case mdtMethodSpec:
                 bRet = (rid <= getCountMethodSpecs());

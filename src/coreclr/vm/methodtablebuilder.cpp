@@ -6,7 +6,7 @@
 //
 
 #include "common.h"
-#include "genericprecision.h"
+#include "associatedtype.h"
 
 #include "methodtablebuilder.h"
 
@@ -321,8 +321,6 @@ MethodTableBuilder::ExpandApproxInterface(
     {
         bmtProp->fHasVirtualStaticMethods = TRUE;
     }
-    if (pNewInterface->HasAssociatedTypes())
-        bmtProp->fHasAssociatedTypes = true;
 
     //#ExpandingInterfaces
     // We expand the tree of inherited interfaces into a set by adding the
@@ -2466,7 +2464,7 @@ MethodTableBuilder::EnumerateMethodImpls()
 
                 // Can't use memcmp because there may be two AssemblyRefs
                 // in this scope, pointing to the same assembly, etc.).
-                BOOL compatibleSignatures = MetaSig::CompareMethodSigs(pSigDecl, cbSigDecl, GetModule(), &theDeclSubst, pSigBody, cbSigBody, GetModule(), NULL, FALSE, nullptr, GetModule(), GetCl());
+                BOOL compatibleSignatures = MetaSig::CompareMethodSigs(pSigDecl, cbSigDecl, GetModule(), &theDeclSubst, pSigBody, cbSigBody, GetModule(), NULL, FALSE);
 
                 if (!compatibleSignatures && IsEligibleForCovariantReturns(theDecl))
                 {
@@ -2977,32 +2975,6 @@ MethodTableBuilder::EnumerateClassMethods()
         if (isStaticVirtual)
         {
             bmtProp->fHasVirtualStaticMethods = TRUE;
-            constexpr char prefix[] = "<AssociatedType>";
-            if (fIsClassInterface && IsMdSpecialName(dwMemberAttrs) && strncmp(strMethodName, prefix, sizeof(prefix) - 1) == 0)
-            {
-                const char *p = strMethodName + sizeof(prefix) - 1;
-                uint32_t sourceArity = 0;
-                if (!IS_DIGIT(*p) || (*p == '0' && p[1] != '_'))
-                    BuildMethodTableThrowException(BFA_BAD_SIGNATURE);
-                while (IS_DIGIT(*p))
-                {
-                    sourceArity = sourceArity * 10 + (*p++ - '0');
-                    if (sourceArity > USHRT_MAX)
-                        BuildMethodTableThrowException(BFA_BAD_SIGNATURE);
-                }
-                SigParser descriptor(pMemberSignature, cMemberSignature);
-                uint32_t convention, arity = 0, count;
-                BYTE result;
-                if (*p != '_' || p[1] == 0 ||
-                    FAILED(descriptor.GetCallingConvInfo(&convention)) ||
-                    (convention & ~IMAGE_CEE_CS_CALLCONV_GENERIC) != IMAGE_CEE_CS_CALLCONV_DEFAULT ||
-                    ((convention & IMAGE_CEE_CS_CALLCONV_GENERIC) != 0 && FAILED(descriptor.GetData(&arity))) ||
-                    sourceArity > arity || FAILED(descriptor.GetData(&count)) || count != 0 ||
-                    FAILED(descriptor.GetByte(&result)) || result != ELEMENT_TYPE_VOID ||
-                    descriptor.GetPtr() != pMemberSignature + cMemberSignature)
-                    BuildMethodTableThrowException(BFA_BAD_SIGNATURE);
-                bmtProp->fHasAssociatedTypes = true;
-            }
         }
 
         //
@@ -4229,18 +4201,21 @@ VOID    MethodTableBuilder::InitializeFieldDescs(FieldDesc *pFieldDescList,
                      MetaSig::sigField);
         CorElementType ElementType = fsig.NextArg();
 
-        if (ElementType == ELEMENT_TYPE_PROJ)
+        if (ElementType == ELEMENT_TYPE_VALUETYPE &&
+            AssociatedType::GetTypeProjectionToken(GetModule()) != mdTokenNil &&
+            AssociatedType::IsTypeProjectionSig(GetModule(), fsig.GetArgProps()))
         {
             if (bmtGenerics->fTypicalInstantiation && bmtGenerics->GetNumGenericArgs() != 0)
             {
-                // The typical MT is a declaration template, just as for a VAR field.
-                // Exact instantiations have their own layout when its evidence slot is marked.
                 ElementType = ELEMENT_TYPE_VAR;
             }
             else
             {
-                TypeHandle layout = fsig.GetArgProps().GetTypeHandleThrowing(GetModule(), &bmtGenerics->typeContext,
-                    ClassLoader::LoadTypes, CLASS_LOAD_APPROXPARENTS);
+                TypeHandle layout = fsig.GetArgProps().GetTypeHandleThrowing(
+                    GetModule(),
+                    &bmtGenerics->typeContext,
+                    ClassLoader::LoadTypes,
+                    CLASS_LOAD_APPROXPARENTS);
                 ElementType = layout.GetInternalCorElementType();
                 if (ElementType == ELEMENT_TYPE_VALUETYPE)
                 {
@@ -4249,6 +4224,7 @@ VOID    MethodTableBuilder::InitializeFieldDescs(FieldDesc *pFieldDescList,
                 }
             }
         }
+
 
         // Get type
         if (!isCallConv(fsig.GetCallingConvention(), IMAGE_CEE_CS_CALLCONV_FIELD))
@@ -6571,9 +6547,7 @@ MethodTableBuilder::MethodImplCompareSignatures(
     const MethodSignature &declSig(hDecl.GetMethodSignature());
     const MethodSignature &implSig(hImpl.GetMethodSignature());
 
-    if (!MetaSig::CompareMethodSigs(declSig.GetSignature(), static_cast<DWORD>(declSig.GetSignatureLength()), declSig.GetModule(), declSig.GetSubstitution(),
-        implSig.GetSignature(), static_cast<DWORD>(implSig.GetSignatureLength()), implSig.GetModule(), implSig.GetSubstitution(),
-        allowCovariantReturn, nullptr, GetModule(), GetCl()))
+    if (!MethodSignature::SignaturesEquivalent(declSig, implSig, allowCovariantReturn))
     {
         LOG((LF_CLASSLOADER, LL_INFO1000, "BADSIG placing MethodImpl: %x\n", declSig.GetToken()));
         BuildMethodTableThrowException(COR_E_TYPELOAD, IDS_CLASSLOAD_MI_BADSIGNATURE, declSig.GetToken());
@@ -11400,9 +11374,6 @@ MethodTableBuilder::SetupMethodTable2(
     pClass->m_pMethodTable = pMT;
     m_pHalfBakedMT = pMT;
 
-    if (IsInterface() && bmtProp->fHasAssociatedTypes)
-        pMT->SetHasAssociatedTypes();
-
 #ifdef _DEBUG
     pMT->SetDebugClassName(GetDebugClassName());
 #endif
@@ -12829,7 +12800,6 @@ MethodTableBuilder::GatherGenericsInfo(
         if (inst.IsEmpty())
         {
             bmtGenericsInfo->fTypicalInstantiation = TRUE;
-            GenericPrecision::Ensure(pModule, cl);
             S_UINT32 scbAllocSize = S_UINT32(numGenericArgs) * S_UINT32(sizeof(TypeHandle));
             TypeHandle * genericArgs = (TypeHandle *) pStackingAllocator->Alloc(scbAllocSize);
 
@@ -12842,7 +12812,8 @@ MethodTableBuilder::GatherGenericsInfo(
             bmtGenericsInfo->fTypicalInstantiation = FALSE;
 
             bmtGenericsInfo->fSharedByGenericInstantiations = TypeHandle::IsCanonicalSubtypeInstantiation(inst);
-            _ASSERTE(bmtGenericsInfo->fSharedByGenericInstantiations == ClassLoader::IsSharableInstantiation(inst, GenericPrecision::Lookup(pModule, cl)));
+            _ASSERTE(bmtGenericsInfo->fSharedByGenericInstantiations ==
+                ClassLoader::IsSharableInstantiation(inst, AssociatedType::GetExactGenericParamMask(GetModule(), GetCl())));
 
             // Set typical instantiation MethodTable
             {

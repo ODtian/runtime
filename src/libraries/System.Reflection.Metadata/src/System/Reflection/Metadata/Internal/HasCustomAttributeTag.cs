@@ -31,7 +31,6 @@ namespace System.Reflection.Metadata.Ecma335
         internal const uint GenericParam = 0x00000013;
         internal const uint GenericParamConstraint = 0x00000014;
         internal const uint MethodSpec = 0x00000015;
-        internal const uint TypeRule = 0x00000016;
         internal const uint TagMask = 0x0000001F;
 
         // Arbitrary value not equal to any of the token types in the array. This includes 0 which is TokenTypeIds.Module.
@@ -61,8 +60,8 @@ namespace System.Reflection.Metadata.Ecma335
             TokenTypeIds.GenericParam,
             TokenTypeIds.GenericParamConstraint,
             TokenTypeIds.MethodSpec,
-            TokenTypeIds.TypeRule,
 
+            InvalidTokenType,
             InvalidTokenType,
             InvalidTokenType,
             InvalidTokenType,
@@ -96,8 +95,7 @@ namespace System.Reflection.Metadata.Ecma335
           | TableMask.ManifestResource
           | TableMask.GenericParam
           | TableMask.GenericParamConstraint
-          | TableMask.MethodSpec
-          | TableMask.TypeRule;
+          | TableMask.MethodSpec;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static EntityHandle ConvertToHandle(uint hasCustomAttribute)
@@ -141,7 +139,6 @@ namespace System.Reflection.Metadata.Ecma335
                 TokenTypeIds.GenericParam >> TokenTypeIds.RowIdBitCount => rowId << NumberOfBits | GenericParam,
                 TokenTypeIds.GenericParamConstraint >> TokenTypeIds.RowIdBitCount => rowId << NumberOfBits | GenericParamConstraint,
                 TokenTypeIds.MethodSpec >> TokenTypeIds.RowIdBitCount => rowId << NumberOfBits | MethodSpec,
-                TokenTypeIds.TypeRule >> TokenTypeIds.RowIdBitCount => rowId << NumberOfBits | TypeRule,
 
                 _ => 0,
             };

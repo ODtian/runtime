@@ -8,6 +8,7 @@
 
 
 #include "common.h"
+#include "associatedtype.h"
 
 #include "siginfo.hpp"
 #include "clsload.hpp"
@@ -25,142 +26,6 @@
 #include "multicorejit.h"
 #include "callconvbuilder.hpp"
 #include "dynamicmethod.h"
-#include "memberload.h"
-#include "genericprecision.h"
-
-#ifndef DACCESS_COMPILE
-namespace
-{
-    class ProjectionEvaluation
-    {
-        static thread_local ProjectionEvaluation *s_current;
-        ProjectionEvaluation *m_parent;
-        MethodTable *m_witness;
-        MethodTable *m_interface;
-        MethodDesc *m_member;
-        Instantiation m_arguments;
-    public:
-        ProjectionEvaluation(MethodTable *witness, MethodTable *iface, MethodDesc *member, Instantiation args)
-            : m_parent(s_current), m_witness(witness), m_interface(iface), m_member(member), m_arguments(args)
-        {
-            int depth = 0;
-            for (auto frame = m_parent; frame != nullptr; frame = frame->m_parent)
-            {
-                if (++depth > 128)
-                    ThrowHR(COR_E_TYPELOAD);
-                if (frame->m_witness != witness || frame->m_interface != iface || frame->m_member != member ||
-                    frame->m_arguments.GetNumArgs() != args.GetNumArgs())
-                    continue;
-                DWORD i = 0;
-                while (i < args.GetNumArgs() && frame->m_arguments[i] == args[i])
-                    i++;
-                if (i == args.GetNumArgs())
-                    ThrowHR(COR_E_TYPELOAD);
-            }
-            s_current = this;
-        }
-        ~ProjectionEvaluation() { s_current = m_parent; }
-    };
-    thread_local ProjectionEvaluation *ProjectionEvaluation::s_current = nullptr;
-
-    MethodTable *FindAssociatedInterface(MethodTable *witness, MethodTable *definition, ClassLoadLevel level)
-    {
-        MethodTable *match = witness->IsInterface() && witness->HasSameTypeDefAs(definition) ? witness : nullptr;
-        auto it = witness->IterateInterfaceMap();
-        while (it.Next())
-        {
-            if (!it.HasSameTypeDefAs(definition))
-                continue;
-            MethodTable *exact = it.GetInterface(witness, level);
-            if (match && match != exact)
-                ThrowHR(COR_E_BADIMAGEFORMAT);
-            match = exact;
-        }
-        return match;
-    }
-
-    TypeHandle EvaluateAssociatedType(Module *module, mdToken token, TypeHandle receiver, Instantiation args,
-        const SigTypeContext *useContext, ClassLoadLevel level)
-    {
-        if (receiver.IsNull() || receiver.IsTypeDesc())
-            ThrowHR(COR_E_TYPELOAD);
-        MethodTable *witness = receiver.AsMethodTable();
-        MethodDesc *declaration = MemberLoader::GetMethodDescFromMemberDefOrRefOrSpec(module, token, useContext,
-            FALSE, TRUE, level);
-        if (!declaration->IsStatic() || !declaration->IsVirtual() || !declaration->GetMethodTable()->IsInterface() ||
-            !IsMdSpecialName(declaration->GetAttrs()) || strncmp(declaration->GetName(), "<AssociatedType>", 16) != 0 ||
-            declaration->GetNumGenericMethodArgs() != args.GetNumArgs())
-            ThrowHR(COR_E_BADIMAGEFORMAT);
-        MethodTable *iface = nullptr;
-        if (TypeFromToken(token) == mdtMemberRef)
-        {
-            mdToken parent;
-            IfFailThrow(module->GetMDImport()->GetParentToken(token, &parent));
-            TypeHandle exact = ClassLoader::LoadTypeDefOrRefOrSpecThrowing(module, parent, useContext,
-                ClassLoader::ThrowIfNotFound, ClassLoader::FailIfUninstDefOrRef, ClassLoader::LoadTypes, level);
-            if (exact.IsInterface())
-                iface = witness->FindAssociatedInterfaceMapping(exact.AsMethodTable(), level);
-        }
-        else
-            iface = FindAssociatedInterface(witness, declaration->GetMethodTable(), level);
-        if (iface == nullptr || !iface->HasAssociatedTypes())
-            ThrowHR(COR_E_TYPELOAD);
-
-        ProjectionEvaluation evaluation(witness, iface, declaration, args);
-        BOOL unique = TRUE;
-        MethodDesc *implementation = witness->ResolveVirtualStaticMethod(iface, declaration,
-            ResolveVirtualStaticMethodFlags::AllowNullResult, &unique, level);
-        if (!implementation || !unique || implementation->IsAbstract())
-            ThrowHR(COR_E_TYPELOAD);
-        MethodTable *owner = implementation->GetMethodTable();
-        if (!owner->IsInterface())
-            owner = witness->GetMethodTableMatchingParentClass(owner);
-        else
-        {
-            owner = owner->HasSameTypeDefAs(iface) ? iface : FindAssociatedInterface(witness, owner, level);
-            while (witness->GetParentMethodTable() && witness->GetParentMethodTable()->ImplementsInterface(iface))
-                witness = witness->GetParentMethodTable();
-        }
-        if (!owner)
-            ThrowHR(COR_E_TYPELOAD);
-
-        Module *formulaModule = implementation->GetModule();
-        IMDInternalImport *import = formulaModule->GetMDImport();
-        HENUMInternalHolder rules(import);
-        rules.EnumInit(mdtTypeRule, implementation->GetMemberDef());
-        MDTypeRule binding = {};
-        mdTypeRule ruleToken;
-        while (import->EnumNext(&rules, &ruleToken))
-        {
-            MDTypeRule rule;
-            IfFailThrow(import->GetTypeRuleProps(ruleToken, &rule));
-            if (rule.kind != trBinding)
-                continue;
-            if (binding.cbRight != 0)
-                ThrowHR(COR_E_BADIMAGEFORMAT);
-            binding = rule;
-        }
-        if (binding.cbRight == 0)
-            ThrowHR(COR_E_BADIMAGEFORMAT);
-        SigPointer formula(binding.right, binding.cbRight);
-        SigPointer end(formula);
-        IfFailThrow(end.SkipExactlyOne());
-        if (end.GetPtr() != binding.right + binding.cbRight)
-            ThrowHR(COR_E_BADIMAGEFORMAT);
-        SigTypeContext context(owner->GetInstantiation(), args);
-        context.m_self = TypeHandle(witness);
-        TypeHandle result = formula.GetTypeHandleThrowing(formulaModule, &context, ClassLoader::LoadTypes, level);
-        if (result.IsByRef() || result.IsPointer() || result.IsFnPtrType() || result.GetSignatureCorElementType() == ELEMENT_TYPE_VOID)
-            ThrowHR(COR_E_BADIMAGEFORMAT);
-        SigTypeContext domain(iface->GetInstantiation(), args);
-        domain.m_self = receiver;
-        if (!GenericPrecision::SatisfiesRules(declaration->GetModule(), declaration->GetMemberDef(), &domain, result) ||
-            !GenericPrecision::SatisfiesRules(formulaModule, implementation->GetMemberDef(), &context, result))
-            ThrowHR(COR_E_TYPELOAD);
-        return result;
-    }
-}
-#endif
 
 /*******************************************************************/
 const CorTypeInfo::CorTypeInfoEntry CorTypeInfo::info[ELEMENT_TYPE_MAX] =
@@ -275,58 +140,7 @@ unsigned GetSizeForCorElementType(CorElementType etyp)
 
 #ifndef DACCESS_COMPILE
 
-// Emit a reduced type with the original caller's variable binders. The dictionary
-// decoder accepts ordinary type constructors and VAR/MVAR, and never needs a witness.
-static void AppendReducedDictionaryType(TypeHandle type, const SigTypeContext *lexical, SigBuilder *builder)
-{
-    STANDARD_VM_CONTRACT;
-    if (type.IsGenericVariable())
-    {
-        auto var = type.AsGenericVariable();
-        auto kind = type.GetSignatureCorElementType();
-        DWORD index = var->GetIndex();
-        Instantiation variables = kind == ELEMENT_TYPE_VAR ? lexical->m_classInst : lexical->m_methodInst;
-        if (index >= variables.GetNumArgs() || variables[index] != type)
-            ThrowHR(COR_E_BADIMAGEFORMAT);
-        builder->AppendElementType(kind);
-        builder->AppendData(index);
-        return;
-    }
-    if (type.IsCanonicalSubtype())
-        ThrowHR(COR_E_TYPELOAD);
-    if (!type.ContainsGenericVariables())
-    {
-        builder->AppendElementType(ELEMENT_TYPE_INTERNAL);
-        builder->AppendPointer(type.AsPtr());
-        return;
-    }
-    if (type.IsArray())
-    {
-        bool vector = type.GetSignatureCorElementType() == ELEMENT_TYPE_SZARRAY;
-        builder->AppendElementType(vector ? ELEMENT_TYPE_SZARRAY : ELEMENT_TYPE_ARRAY);
-        AppendReducedDictionaryType(type.GetArrayElementTypeHandle(), lexical, builder);
-        if (!vector)
-        {
-            builder->AppendData(type.GetRank());
-            builder->AppendData(0);
-            builder->AppendData(0);
-        }
-        return;
-    }
-    if (type.IsTypeDesc() || !type.HasInstantiation())
-        ThrowHR(COR_E_BADIMAGEFORMAT);
-    TypeHandle definition = ClassLoader::LoadTypeDefThrowing(type.GetModule(), type.GetCl(),
-        ClassLoader::ThrowIfNotFound, ClassLoader::PermitUninstDefOrRef);
-    builder->AppendElementType(ELEMENT_TYPE_GENERICINST);
-    builder->AppendElementType(ELEMENT_TYPE_INTERNAL);
-    builder->AppendPointer(definition.AsPtr());
-    Instantiation arguments = type.GetInstantiation();
-    builder->AppendData(arguments.GetNumArgs());
-    for (DWORD i = 0; i < arguments.GetNumArgs(); i++)
-        AppendReducedDictionaryType(arguments[i], lexical, builder);
-}
-
-void SigPointer::ConvertToInternalExactlyOne(Module* pSigModule, const SigTypeContext *pTypeContext, SigBuilder * pSigBuilder, BOOL bSkipCustomModifier, const SigTypeContext *lexical)
+void SigPointer::ConvertToInternalExactlyOne(Module* pSigModule, const SigTypeContext *pTypeContext, SigBuilder * pSigBuilder, BOOL bSkipCustomModifier)
 {
     CONTRACTL
     {
@@ -360,21 +174,6 @@ void SigPointer::ConvertToInternalExactlyOne(Module* pSigModule, const SigTypeCo
         typ = (CorElementType) byElemType;
     }
 
-    if (typ == ELEMENT_TYPE_SELF || typ == ELEMENT_TYPE_PROJ)
-    {
-        TypeHandle th = sigStart.GetTypeHandleThrowing(pSigModule, pTypeContext);
-        *this = sigStart;
-        IfFailThrowBF(SkipExactlyOne(), BFA_BAD_COMPLUS_SIG, pSigModule);
-        if (lexical)
-            AppendReducedDictionaryType(th, lexical, pSigBuilder);
-        else
-        {
-            pSigBuilder->AppendElementType(ELEMENT_TYPE_INTERNAL);
-            pSigBuilder->AppendPointer(th.AsPtr());
-        }
-        return;
-    }
-
     if (typ == ELEMENT_TYPE_CLASS || typ == ELEMENT_TYPE_VALUETYPE)
     {
         IfFailThrowBF(GetToken(NULL), BFA_BAD_COMPLUS_SIG, pSigModule);
@@ -393,10 +192,10 @@ void SigPointer::ConvertToInternalExactlyOne(Module* pSigModule, const SigTypeCo
         pSigBuilder->AppendElementType(ELEMENT_TYPE_CMOD_INTERNAL);
         pSigBuilder->AppendByte(typ == ELEMENT_TYPE_CMOD_REQD); // "is required" byte
         pSigBuilder->AppendPointer(th.AsPtr());
-        return ConvertToInternalExactlyOne(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier, lexical);
+        return ConvertToInternalExactlyOne(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier);
     }
 
-    if (pTypeContext != NULL && lexical == nullptr)
+    if (pTypeContext != NULL)
     {
         uint32_t varNum;
         if (typ == ELEMENT_TYPE_VAR)
@@ -446,16 +245,16 @@ void SigPointer::ConvertToInternalExactlyOne(Module* pSigModule, const SigTypeCo
             case ELEMENT_TYPE_PTR:
             case ELEMENT_TYPE_PINNED:
             case ELEMENT_TYPE_SZARRAY:
-                ConvertToInternalExactlyOne(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier, lexical);
+                ConvertToInternalExactlyOne(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier);
                 break;
 
             case ELEMENT_TYPE_FNPTR:
-                ConvertToInternalSignature(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier, lexical);
+                ConvertToInternalSignature(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier);
                 break;
 
             case ELEMENT_TYPE_ARRAY:
                 {
-                    ConvertToInternalExactlyOne(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier, lexical);
+                    ConvertToInternalExactlyOne(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier);
 
                     uint32_t rank = 0; // Get rank
                     IfFailThrowBF(GetData(&rank), BFA_BAD_COMPLUS_SIG, pSigModule);
@@ -507,7 +306,7 @@ void SigPointer::ConvertToInternalExactlyOne(Module* pSigModule, const SigTypeCo
 
                     pSigBuilder->AppendPointer(hType.AsPtr());
 
-                    ConvertToInternalExactlyOne(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier, lexical);
+                    ConvertToInternalExactlyOne(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier);
                 }
                 break;
 
@@ -541,7 +340,7 @@ void SigPointer::ConvertToInternalExactlyOne(Module* pSigModule, const SigTypeCo
 
                     while (argCnt--)
                     {
-                        ConvertToInternalExactlyOne(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier, lexical);
+                        ConvertToInternalExactlyOne(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier);
                     }
                 }
                 break;
@@ -549,7 +348,7 @@ void SigPointer::ConvertToInternalExactlyOne(Module* pSigModule, const SigTypeCo
     }
 }
 
-void SigPointer::ConvertToInternalSignature(Module* pSigModule, const SigTypeContext *pTypeContext, SigBuilder * pSigBuilder, BOOL bSkipCustomModifier, const SigTypeContext *lexical)
+void SigPointer::ConvertToInternalSignature(Module* pSigModule, const SigTypeContext *pTypeContext, SigBuilder * pSigBuilder, BOOL bSkipCustomModifier)
 {
     CONTRACTL
     {
@@ -581,13 +380,12 @@ void SigPointer::ConvertToInternalSignature(Module* pSigModule, const SigTypeCon
     IfFailThrowBF(GetData(&cArgs), BFA_BAD_COMPLUS_SIG, pSigModule);
     pSigBuilder->AppendData(cArgs);
 
-    if ((uCallConv & IMAGE_CEE_CS_CALLCONV_MASK) != IMAGE_CEE_CS_CALLCONV_LOCAL_SIG)
-        cArgs++; // +1 for return type
+    cArgs++; // +1 for return type
 
     // Skip args.
     while (cArgs)
     {
-        ConvertToInternalExactlyOne(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier, lexical);
+        ConvertToInternalExactlyOne(pSigModule, pTypeContext, pSigBuilder, bSkipCustomModifier);
         cArgs--;
     }
 }
@@ -1620,38 +1418,6 @@ TypeHandle SigPointer::GetTypeHandleThrowing(
             break;
         }
 
-        case ELEMENT_TYPE_SELF:
-            if (pTypeContext && !pTypeContext->m_self.IsNull())
-                thRet = pTypeContext->m_self;
-            else if (fLoadTypes == ClassLoader::LoadTypes)
-                ThrowHR(COR_E_BADIMAGEFORMAT);
-            break;
-
-        case ELEMENT_TYPE_PROJ:
-        {
-#ifndef DACCESS_COMPILE
-            if (fLoadTypes != ClassLoader::LoadTypes)
-                break;
-            TypeHandle witness = psig.GetTypeHandleThrowing(pModule, pTypeContext, fLoadTypes, level, FALSE, pSubst, pZapSigContext);
-            IfFailThrowBF(psig.SkipExactlyOne(), BFA_BAD_SIGNATURE, pModule);
-            uint32_t member, count;
-            IfFailThrowBF(psig.GetData(&member), BFA_BAD_SIGNATURE, pModule);
-            IfFailThrowBF(psig.GetData(&count), BFA_BAD_SIGNATURE, pModule);
-            if ((member >> 1) == 0 || RidFromToken(member >> 1) != (member >> 1) || count > USHRT_MAX)
-                ThrowHR(COR_E_BADIMAGEFORMAT);
-            CQuickBytes storage;
-            TypeHandle *arguments = static_cast<TypeHandle *>(storage.AllocThrows(count * sizeof(TypeHandle)));
-            for (uint32_t i = 0; i < count; i++)
-            {
-                arguments[i] = psig.GetTypeHandleThrowing(pModule, pTypeContext, fLoadTypes, level, FALSE, pSubst, pZapSigContext);
-                IfFailThrowBF(psig.SkipExactlyOne(), BFA_BAD_SIGNATURE, pModule);
-            }
-            thRet = EvaluateAssociatedType(static_cast<Module *>(pModule), TokenFromRid(member >> 1, (member & 1) ? mdtMemberRef : mdtMethodDef),
-                witness, Instantiation(arguments, count), pTypeContext, level);
-#endif
-            break;
-        }
-
         case ELEMENT_TYPE_GENERICINST:
         {
             mdTypeDef tkGenericType = mdTypeDefNil;
@@ -1703,6 +1469,13 @@ TypeHandle SigPointer::GetTypeHandleThrowing(
 
             bool handlingRecursiveGenericFieldScenario = false;
             SigPointer     psigCopy = psig;
+#ifndef DACCESS_COMPILE
+            const bool isTypeProjection = (ntypars == 2 && !genericType.IsTypeDesc() &&
+                pGenericTypeModule->IsSystem() &&
+                tkGenericType == AssociatedType::GetTypeProjectionToken(pGenericTypeModule));
+#else
+            const bool isTypeProjection = false;
+#endif
 
             // For the recursive field handling system, we instantiate over __Canon first, then over Byte and if the
             // types end up with the same GC layout, we can use the __Canon variant to replace instantiations over the specified type
@@ -1715,7 +1488,7 @@ TypeHandle SigPointer::GetTypeHandleThrowing(
                     TypeHandle typeHnd = TypeHandle();
                     BOOL argDrop = FALSE;
 
-                    if (dropGenericArgumentLevel)
+                    if (dropGenericArgumentLevel && !isTypeProjection)
                     {
                         if (level == CLASS_LOAD_APPROXPARENTS)
                         {
@@ -1829,7 +1602,7 @@ TypeHandle SigPointer::GetTypeHandleThrowing(
                             break;
                         }
 
-                        if (dropGenericArgumentLevel && level == CLASS_LOAD_APPROXPARENTS)
+                        if (dropGenericArgumentLevel && !isTypeProjection && level == CLASS_LOAD_APPROXPARENTS)
                         {
                             typeHnd = ClassLoader::CanonicalizeGenericArg(typeHnd);
                         }
@@ -1846,6 +1619,18 @@ TypeHandle SigPointer::GetTypeHandleThrowing(
                 }
 
                 Instantiation genericLoadInst(thisinst, ntypars);
+
+#ifndef DACCESS_COMPILE
+                if (isTypeProjection)
+                {
+                    TypeHandle resolved = AssociatedType::TryResolveProjectionThrowing(thisinst[0], thisinst[1], level);
+                    if (!resolved.IsNull())
+                    {
+                        thRet = resolved;
+                        break;
+                    }
+                }
+#endif
 
                 if (ClassLoader::EligibleForSpecialMarkerTypeUsage(genericLoadInst, pMTInterfaceMapOwner))
                 {
@@ -2916,6 +2701,9 @@ mdTypeRef SigPointer::PeekValueTypeTokenClosed(Module *pModule, const SigTypeCon
             if (FAILED(sp.GetToken(&token)))
                 return mdTokenNil;
 
+            if (AssociatedType::IsTypeProjectionToken(pModule, token))
+                return mdTokenNil;
+
             return token;
         }
     case ELEMENT_TYPE_VAR :
@@ -2945,6 +2733,9 @@ mdTypeRef SigPointer::PeekValueTypeTokenClosed(Module *pModule, const SigTypeCon
                 return mdTokenNil;
 
             if (FAILED(sp.GetToken(&token)))
+                return mdTokenNil;
+
+            if (AssociatedType::IsTypeProjectionToken(pModule, token))
                 return mdTokenNil;
 
             return token;
@@ -4004,49 +3795,6 @@ void MetaSig::ConsumeCustomModifiers(PCCOR_SIGNATURE& pSig, PCCOR_SIGNATURE pEnd
 
 //---------------------------------------------------------------------------------------
 //
-// Get the metadata identity of an associated declaration without loading the
-// implementing MethodTable. In particular, a self-referential interface parent
-// can mention the type whose MethodImpl rows are currently being checked.
-static bool GetAssociatedMember(ModuleBase *module, mdToken token, mdToken *owner, LPCSTR *name, DWORD *arity)
-{
-    IMDInternalImport *import = module->GetMDImport();
-    PCCOR_SIGNATURE bytes;
-    ULONG size;
-    if (TypeFromToken(token) == mdtMemberRef)
-        IfFailThrow(import->GetNameAndSigOfMemberRef(token, &bytes, &size, name));
-    else
-    {
-        IfFailThrow(import->GetNameOfMethodDef(token, name));
-        IfFailThrow(import->GetSigOfMethodDef(token, &size, &bytes));
-    }
-    if (strncmp(*name, "<AssociatedType>", 16) != 0)
-        return false;
-    SigParser sig(bytes, size);
-    BYTE convention;
-    IfFailThrow(sig.GetByte(&convention));
-    uint32_t genericCount = 0;
-    if (convention == IMAGE_CEE_CS_CALLCONV_GENERIC)
-        IfFailThrow(sig.GetData(&genericCount));
-    else if (convention != IMAGE_CEE_CS_CALLCONV_DEFAULT)
-        return false;
-    *arity = genericCount;
-    uint32_t parameters;
-    BYTE ret;
-    IfFailThrow(sig.GetData(&parameters));
-    IfFailThrow(sig.GetByte(&ret));
-    IfFailThrow(import->GetParentToken(token, owner));
-    return parameters == 0 && ret == ELEMENT_TYPE_VOID && sig.GetPtr() == bytes + size;
-}
-
-static mdToken ReadAssociatedMember(PCCOR_SIGNATURE &sig, PCCOR_SIGNATURE end)
-{
-    DWORD coded;
-    IfFailThrow(CorSigUncompressData_EndPtr(sig, end, &coded));
-    if ((coded >> 1) == 0 || (coded >> 1) > 0xffffff)
-        ThrowHR(COR_E_BADIMAGEFORMAT);
-    return TokenFromRid(coded >> 1, (coded & 1) ? mdtMemberRef : mdtMethodDef);
-}
-
 // Compare the next elements in two sigs.
 //
 // static
@@ -4146,6 +3894,64 @@ MetaSig::CompareElementType(
         ConsumeCustomModifiers(pSig2, pEndSig2);
     }
 
+#ifndef DACCESS_COMPILE
+    if (*pSig2 == ELEMENT_TYPE_MVAR && state->MethodArgSubst2 != nullptr)
+    {
+        pSig2++;
+        DWORD index;
+        IfFailThrow(CorSigUncompressData_EndPtr(pSig2, pEndSig2, &index));
+        if (index >= state->MethodArgSubst2->count)
+            return FALSE;
+        PCCOR_SIGNATURE pSig3 = state->MethodArgSubst2->pArgStarts[index];
+        PCCOR_SIGNATURE pEndSig3 = state->MethodArgSubst2->pArgEnds[index];
+        CompareState nextState = *state;
+        nextState.MethodArgSubst2 = state->MethodArgSubst2->pParentMethodSubst;
+        return CompareElementType(
+            pSig1, pSig3, pEndSig1, pEndSig3,
+            pModule1, state->MethodArgSubst2->pModule,
+            pSubst1, state->MethodArgSubst2->pSubst,
+            &nextState);
+    }
+
+    if (*pSig1 == ELEMENT_TYPE_MVAR && state->MethodArgSubst1 != nullptr)
+    {
+        pSig1++;
+        DWORD index;
+        IfFailThrow(CorSigUncompressData_EndPtr(pSig1, pEndSig1, &index));
+        if (index >= state->MethodArgSubst1->count)
+            return FALSE;
+        PCCOR_SIGNATURE pSig3 = state->MethodArgSubst1->pArgStarts[index];
+        PCCOR_SIGNATURE pEndSig3 = state->MethodArgSubst1->pArgEnds[index];
+        CompareState nextState = *state;
+        nextState.MethodArgSubst1 = state->MethodArgSubst1->pParentMethodSubst;
+        return CompareElementType(
+            pSig3, pSig2, pEndSig3, pEndSig2,
+            state->MethodArgSubst1->pModule, pModule2,
+            state->MethodArgSubst1->pSubst, pSubst2,
+            &nextState);
+    }
+
+    if (*pSig1 == ELEMENT_TYPE_GENERICINST && AssociatedType::IsTypeProjectionSig(pModule1, pSig1, pEndSig1))
+    {
+        bool handled = false;
+        BOOL matched = AssociatedType::CompareTypeProjection(
+            pSig1, pEndSig1, pModule1, pSubst1, state->MethodArgSubst1, true,
+            pSig2, pEndSig2, pModule2, pSubst2, state, &handled);
+        if (handled)
+            return matched;
+    }
+
+    if (*pSig2 == ELEMENT_TYPE_GENERICINST && AssociatedType::IsTypeProjectionSig(pModule2, pSig2, pEndSig2))
+    {
+        bool handled = false;
+        BOOL matched = AssociatedType::CompareTypeProjection(
+            pSig2, pEndSig2, pModule2, pSubst2, state->MethodArgSubst2, false,
+            pSig1, pEndSig1, pModule1, pSubst1, state, &handled);
+        if (handled)
+            return matched;
+    }
+#endif
+
     CorElementType Type1 = ELEMENT_TYPE_MAX; // initialize to illegal
     CorElementType Type2 = ELEMENT_TYPE_MAX; // initialize to illegal
 
@@ -4179,64 +3985,6 @@ MetaSig::CompareElementType(
 
     if (Type1 != Type2)
     {
-#ifndef DACCESS_COMPILE
-        // Both early MethodImpl checks run before static interface dispatch is
-        // available. Compare a direct SELF binding in the declaring environment
-        // using the same token-aware comparer as the rest of the signature.
-        if (state->bindingModule && Type1 == ELEMENT_TYPE_PROJ && pSig1 < pEndSig1 && *pSig1 == ELEMENT_TYPE_SELF)
-        {
-            pSig1++;
-            mdToken declaration = ReadAssociatedMember(pSig1, pEndSig1);
-            DWORD count;
-            IfFailThrow(CorSigUncompressData_EndPtr(pSig1, pEndSig1, &count));
-            LPCSTR name;
-            mdToken owner;
-            DWORD arity;
-            if (count != 0 || !GetAssociatedMember(pModule1, declaration, &owner, &name, &arity) || arity != count)
-                return FALSE;
-            Module *module = state->bindingModule;
-            auto import = module->GetMDImport();
-            HENUMInternalMethodImplHolder impls(import);
-            impls.EnumMethodImplInit(state->bindingOwner);
-            mdToken body, decl;
-            MDTypeRule binding = {};
-            HRESULT hr;
-            while ((hr = impls.EnumMethodImplNext(&body, &decl)) == S_OK)
-            {
-                mdToken candidateOwner;
-                LPCSTR candidateName;
-                DWORD candidateArity;
-                if (!GetAssociatedMember(module, decl, &candidateOwner, &candidateName, &candidateArity) ||
-                    strcmp(name, candidateName) != 0 || candidateArity != arity ||
-                    !CompareTypeDefOrRefOrSpec(pModule1, owner, pSubst1, module, candidateOwner, pSubst2, state->Visited))
-                    continue;
-                HENUMInternalHolder rules(import);
-                rules.EnumInit(mdtTypeRule, body);
-                mdToken row;
-                while (import->EnumNext(&rules, &row))
-                {
-                    MDTypeRule rule;
-                    IfFailThrow(import->GetTypeRuleProps(row, &rule));
-                    if (rule.kind == trBinding)
-                    {
-                        if (binding.cbRight)
-                            ThrowHR(COR_E_BADIMAGEFORMAT);
-                        binding = rule;
-                    }
-                }
-            }
-            IfFailThrow(hr);
-            if (!binding.cbRight)
-                return FALSE;
-            auto formula = binding.right;
-            // Do not recursively enter the same binding.
-            CompareState nested{state->Visited};
-            nested.IgnoreCustomModifiers = state->IgnoreCustomModifiers;
-            pSig2--;
-            return CompareElementType(formula, pSig2, binding.right + binding.cbRight, pEndSig2,
-                module, pModule2, pSubst2, pSubst2, &nested) && formula == binding.right + binding.cbRight;
-        }
-#endif
         if ((Type1 == ELEMENT_TYPE_INTERNAL) || (Type2 == ELEMENT_TYPE_INTERNAL))
         {
             TypeHandle     hInternal;
@@ -4367,34 +4115,6 @@ MetaSig::CompareElementType(
 
     switch (Type1)
     {
-        case ELEMENT_TYPE_SELF:
-            return TRUE;
-        case ELEMENT_TYPE_PROJ:
-        {
-            if (!CompareElementType(pSig1, pSig2, pEndSig1, pEndSig2, pModule1, pModule2, pSubst1, pSubst2, state))
-                return FALSE;
-            mdToken a = ReadAssociatedMember(pSig1, pEndSig1), b = ReadAssociatedMember(pSig2, pEndSig2);
-            mdToken ownerA, ownerB;
-            LPCSTR nameA, nameB;
-            DWORD arityA, arityB, countA, countB;
-            IfFailThrow(CorSigUncompressData_EndPtr(pSig1, pEndSig1, &countA));
-            IfFailThrow(CorSigUncompressData_EndPtr(pSig2, pEndSig2, &countB));
-            if (!GetAssociatedMember(pModule1, a, &ownerA, &nameA, &arityA) ||
-                !GetAssociatedMember(pModule2, b, &ownerB, &nameB, &arityB) ||
-                countA != arityA || countB != arityB || countA != countB || strcmp(nameA, nameB) != 0)
-                return FALSE;
-#ifndef DACCESS_COMPILE
-            if (!CompareTypeDefOrRefOrSpec(pModule1, ownerA, pSubst1, pModule2, ownerB, pSubst2, state->Visited))
-                return FALSE;
-#else
-            if (pModule1 != pModule2 || ownerA != ownerB)
-                return FALSE;
-#endif
-            for (DWORD i = 0; i < countA; i++)
-                if (!CompareElementType(pSig1, pSig2, pEndSig1, pEndSig2, pModule1, pModule2, pSubst1, pSubst2, state))
-                    return FALSE;
-            return TRUE;
-        }
         default:
         {
             // Unknown type!
@@ -4915,9 +4635,7 @@ MetaSig::CompareMethodSigs(
     ModuleBase *         pModule2,
     const Substitution * pSubst2,
     BOOL                 skipReturnTypeSig,
-    TokenPairList *      pVisited,
-    Module *             bindingModule,
-    mdTypeDef            bindingOwner)
+    TokenPairList *      pVisited) //= NULL
 {
     CONTRACTL
     {
@@ -5026,8 +4744,6 @@ MetaSig::CompareMethodSigs(
                 // We are in bounds on both sides.  Compare the element.
                 TokenPairList visited{ pVisited };
                 CompareState state{ &visited };
-                state.bindingModule = bindingModule;
-                state.bindingOwner = bindingOwner;
                 if (!CompareElementType(
                     pSig1,
                     pSig2,
@@ -5068,8 +4784,6 @@ MetaSig::CompareMethodSigs(
         {
             TokenPairList visited{ pVisited };
             CompareState state{ &visited };
-            state.bindingModule = bindingModule;
-            state.bindingOwner = bindingOwner;
             if (!CompareElementType(
                 pSig1,
                 pSig2,

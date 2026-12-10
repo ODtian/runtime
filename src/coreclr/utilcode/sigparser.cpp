@@ -11,7 +11,7 @@
 #include "sigparser.h"
 #include "contract.h"
 
-HRESULT SigParser::SkipExactlyOne(bool *hasAssociatedType)
+HRESULT SigParser::SkipExactlyOne()
 {
     CONTRACTL
     {
@@ -28,9 +28,6 @@ HRESULT SigParser::SkipExactlyOne(bool *hasAssociatedType)
 
     IfFailRet(hr);
 
-    if (hasAssociatedType && (typ == ELEMENT_TYPE_SELF || typ == ELEMENT_TYPE_PROJ))
-        *hasAssociatedType = true;
-
     if (!CorIsPrimitiveType(typ))
     {
         switch ((DWORD)typ)
@@ -46,7 +43,6 @@ HRESULT SigParser::SkipExactlyOne(bool *hasAssociatedType)
                 IfFailRet(GetData(NULL));      // Skip RID
                 break;
             case ELEMENT_TYPE_OBJECT:
-            case ELEMENT_TYPE_SELF:
             case ELEMENT_TYPE_STRING:
             case ELEMENT_TYPE_TYPEDBYREF:
             case ELEMENT_TYPE_CANON_ZAPSIG:
@@ -57,7 +53,7 @@ HRESULT SigParser::SkipExactlyOne(bool *hasAssociatedType)
             case ELEMENT_TYPE_PINNED:
             case ELEMENT_TYPE_SZARRAY:
             case ELEMENT_TYPE_NATIVE_VALUETYPE_ZAPSIG:
-                IfFailRet(SkipExactlyOne(hasAssociatedType));              // Skip referenced type
+                IfFailRet(SkipExactlyOne());              // Skip referenced type
                 break;
 
             case ELEMENT_TYPE_VALUETYPE: //fallthru
@@ -65,32 +61,18 @@ HRESULT SigParser::SkipExactlyOne(bool *hasAssociatedType)
                 IfFailRet(GetToken(NULL));          // Skip RID
                 break;
 
-            case ELEMENT_TYPE_PROJ:
-                {
-                    IfFailRet(SkipExactlyOne(hasAssociatedType));
-                    uint32_t member, count;
-                    IfFailRet(GetData(&member));
-                    uint32_t rid = member >> 1;
-                    if (rid == 0 || RidFromToken(rid) != rid)
-                        return META_E_BAD_SIGNATURE;
-                    IfFailRet(GetData(&count));
-                    while (count--)
-                        IfFailRet(SkipExactlyOne(hasAssociatedType));
-                    break;
-                }
-
             case ELEMENT_TYPE_MODULE_ZAPSIG:
                 IfFailRet(GetData(NULL));      // Skip index
-                IfFailRet(SkipExactlyOne(hasAssociatedType));   // Skip type
+                IfFailRet(SkipExactlyOne());   // Skip type
                 break;
 
             case ELEMENT_TYPE_FNPTR:
-                IfFailRet(SkipSignature(hasAssociatedType));
+                IfFailRet(SkipSignature());
                 break;
 
             case ELEMENT_TYPE_ARRAY:
                 {
-                    IfFailRet(SkipExactlyOne(hasAssociatedType));     // Skip element type
+                    IfFailRet(SkipExactlyOne());     // Skip element type
                     uint32_t rank;
                     IfFailRet(GetData(&rank));    // Get rank
                     if (rank)
@@ -122,12 +104,12 @@ HRESULT SigParser::SkipExactlyOne(bool *hasAssociatedType)
                 break;
 
             case ELEMENT_TYPE_GENERICINST:
-              IfFailRet(SkipExactlyOne(hasAssociatedType));          // Skip generic type
+              IfFailRet(SkipExactlyOne());          // Skip generic type
               uint32_t argCnt;
               IfFailRet(GetData(&argCnt)); // Get number of parameters
               while (argCnt--)
               {
-                IfFailRet(SkipExactlyOne(hasAssociatedType));        // Skip the parameters
+                IfFailRet(SkipExactlyOne());        // Skip the parameters
               }
               break;
 
@@ -186,7 +168,7 @@ SigParser::SkipMethodHeaderSignature(
 //---------------------------------------------------------------------------------------
 //
 // Skip a sub signature (as immediately follows an ELEMENT_TYPE_FNPTR).
-HRESULT SigParser::SkipSignature(bool *hasAssociatedType)
+HRESULT SigParser::SkipSignature()
 {
     CONTRACTL
     {
@@ -202,12 +184,11 @@ HRESULT SigParser::SkipSignature(bool *hasAssociatedType)
 
     uint32_t cArgs;
 
-    IfFailRet(SkipMethodHeaderSignature(&cArgs, false));
+    IfFailRet(SkipMethodHeaderSignature(&cArgs));
 
     // Skip args.
-    IfFailRet(SkipExactlyOne(hasAssociatedType));
     while (cArgs) {
-        IfFailRet(SkipExactlyOne(hasAssociatedType));
+        IfFailRet(SkipExactlyOne());
         cArgs--;
     }
 

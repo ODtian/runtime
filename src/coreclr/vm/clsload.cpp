@@ -6,7 +6,7 @@
 // ============================================================================
 
 #include "common.h"
-#include "genericprecision.h"
+#include "associatedtype.h"
 #include "winwrap.h"
 #include "ceeload.h"
 #include "siginfo.hpp"
@@ -1473,7 +1473,7 @@ TypeHandle ClassLoader::LoadGenericInstantiationThrowing(Module *pModule,
     // The denormalized shared instantiations should be needed only during JITing, so it is fine to skip this
     // for DACCESS_COMPILE.
     if (TypeHandle::IsCanonicalSubtypeInstantiation(inst) &&
-        !IsCanonicalGenericInstantiation(inst, GenericPrecision::Lookup(pModule, typeDef)))
+        !IsCanonicalGenericInstantiation(inst, AssociatedType::GetExactGenericParamMask(pModule, typeDef)))
     {
         return ClassLoader::LoadCanonicalGenericInstantiation(&key, fLoadTypes, level);
     }
@@ -2660,7 +2660,8 @@ TypeHandle ClassLoader::CreateTypeHandleForTypeKey(const TypeKey* pKey, AllocMem
     }
     else if (pKey->HasInstantiation())
     {
-        if (IsCanonicalGenericInstantiation(pKey->GetInstantiation(), GenericPrecision::Ensure(pKey->GetModule(), pKey->GetTypeToken())))
+        if (IsCanonicalGenericInstantiation(pKey->GetInstantiation(),
+                AssociatedType::GetExactGenericParamMask(pKey->GetModule(), pKey->GetTypeToken())))
         {
             typeHnd = CreateTypeHandleForTypeDefThrowing(pKey->GetModule(),
                                                          pKey->GetTypeToken(),

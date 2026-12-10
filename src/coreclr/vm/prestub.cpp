@@ -420,8 +420,7 @@ PCODE MethodDesc::GetPrecompiledCode(PrepareCodeConfig* pConfig, bool shouldTier
     PCODE pCode = (PCODE)NULL;
 
 #ifdef FEATURE_READYTORUN
-    if (!GetBoundInterfaceContext())
-        pCode = GetPrecompiledR2RCode(pConfig);
+    pCode = GetPrecompiledR2RCode(pConfig);
     if (pCode != (PCODE)NULL)
     {
         LOG_USING_R2R_CODE(this);

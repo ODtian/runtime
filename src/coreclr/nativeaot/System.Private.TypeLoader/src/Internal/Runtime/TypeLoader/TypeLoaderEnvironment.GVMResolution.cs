@@ -142,12 +142,6 @@ namespace Internal.Runtime.TypeLoader
 
             InstantiatedMethod result = GVMLookupForSlotWorker(targetType, slotMethod);
 
-            if (result.OwningType.IsInterface && TryLookupExactMethodPointer(result, out IntPtr boundBody, targetTypeHandle))
-            {
-                TypeSystemContextFactory.Recycle(context);
-                return boundBody;
-            }
-
             if (!TryGetGenericVirtualMethodPointer(result, out IntPtr methodPointer, out IntPtr dictionaryPointer))
             {
                 var sb = new System.Text.StringBuilder();

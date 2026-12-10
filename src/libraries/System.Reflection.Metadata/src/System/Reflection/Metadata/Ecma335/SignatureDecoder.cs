@@ -114,26 +114,6 @@ namespace System.Reflection.Metadata.Ecma335
                 case (int)SignatureTypeCode.GenericTypeInstance:
                     return DecodeGenericTypeInstance(ref blobReader);
 
-                case (int)SignatureTypeCode.Self when _provider is IAssociatedTypeProvider<TType, TGenericContext> selfProvider:
-                    return selfProvider.GetSelfType(_genericContext);
-
-                case (int)SignatureTypeCode.Projection when _provider is IAssociatedTypeProvider<TType, TGenericContext> projectionProvider:
-                    elementType = DecodeType(ref blobReader, allowTypeSpecifications);
-                    EntityHandle member = MethodDefOrRefTag.ConvertToHandle((uint)blobReader.ReadCompressedInteger());
-                    int count = blobReader.ReadCompressedInteger();
-                    if (member.IsNil || count > blobReader.RemainingBytes)
-                    {
-                        throw new BadImageFormatException();
-                    }
-
-                    var arguments = ImmutableArray.CreateBuilder<TType>(count);
-                    for (int i = 0; i < count; i++)
-                    {
-                        arguments.Add(DecodeType(ref blobReader, allowTypeSpecifications));
-                    }
-
-                    return projectionProvider.GetProjectionType(_metadataReaderOpt, _genericContext, elementType, member, arguments.MoveToImmutable());
-
                 case (int)SignatureTypeCode.GenericTypeParameter:
                     index = blobReader.ReadCompressedInteger();
                     return _provider.GetGenericTypeParameter(_genericContext, index);

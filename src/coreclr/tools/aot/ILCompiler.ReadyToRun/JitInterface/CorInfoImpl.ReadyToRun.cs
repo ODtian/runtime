@@ -790,24 +790,6 @@ namespace Internal.JitInterface
 
             try
             {
-                var method = MethodBeingCompiled;
-                // A default body can also forward its implementing type to private
-                // helpers on the interface. These entries have no R2R witness token.
-                if (method.OwningType.HasAssociatedTypes())
-                    throw new RequiresRuntimeJitException($"Interface body may require the implementing type: {method}");
-
-                var evidenceSlots = TypeSystemConstraintsHelpers.GetEvidenceSlots(method.GetTypicalMethodDefinition());
-                var typeArguments = method.OwningType.Instantiation;
-                var methodArguments = method.Instantiation;
-                for (int i = 0; i < evidenceSlots.Length; i++)
-                {
-                    if (!evidenceSlots[i])
-                        continue;
-                    TypeDesc argument = i < typeArguments.Length ? typeArguments[i] : methodArguments[i - typeArguments.Length];
-                    if (argument.IsCanonicalSubtype(CanonicalFormKind.Any))
-                        throw new RequiresRuntimeJitException($"Canonical instantiation has no exact associated type evidence: {method}");
-                }
-
                 if (ShouldSkipCompilation(_compilation.InstructionSetSupport, MethodBeingCompiled, _compilation))
                 {
                     if (logger.IsVerbose)
@@ -2516,10 +2498,6 @@ namespace Internal.JitInterface
                 out callerMethod,
                 out callerModule,
                 out useInstantiatingStub);
-
-            if (originalMethod.IsVirtual && originalMethod.OwningType.HasAssociatedTypes() &&
-                (originalMethod.HasInstantiation || originalMethod.Signature.IsStatic))
-                throw new RequiresRuntimeJitException($"Interface call requires exact associated type dispatch: {originalMethod}");
 
             if (callerMethod.HasInstantiation || callerMethod.OwningType.HasInstantiation)
             {

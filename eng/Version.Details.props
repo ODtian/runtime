@@ -20,7 +20,7 @@ This file should be imported by eng/Versions.props
     <MicrosoftDotNetBuildTasksPackagingPackageVersion>11.0.0-beta.26568.119</MicrosoftDotNetBuildTasksPackagingPackageVersion>
     <MicrosoftDotNetBuildTasksTargetFrameworkPackageVersion>11.0.0-beta.26568.119</MicrosoftDotNetBuildTasksTargetFrameworkPackageVersion>
     <MicrosoftDotNetBuildTasksTemplatingPackageVersion>11.0.0-beta.26568.119</MicrosoftDotNetBuildTasksTemplatingPackageVersion>
-    <MicrosoftDotNetCecilPackageVersion>0.11.5-gat.4</MicrosoftDotNetCecilPackageVersion>
+    <MicrosoftDotNetCecilPackageVersion>0.11.5-preview.26568.119</MicrosoftDotNetCecilPackageVersion>
     <MicrosoftDotNetCodeAnalysisPackageVersion>11.0.0-beta.26568.119</MicrosoftDotNetCodeAnalysisPackageVersion>
     <MicrosoftDotNetGenAPIPackageVersion>11.0.0-beta.26568.119</MicrosoftDotNetGenAPIPackageVersion>
     <MicrosoftDotNetGenFacadesPackageVersion>11.0.0-beta.26568.119</MicrosoftDotNetGenFacadesPackageVersion>

@@ -55,5 +55,3 @@ TYPEINFO(ELEMENT_TYPE_CMOD_REQD,    NULL, NULL,                0,               
 TYPEINFO(ELEMENT_TYPE_CMOD_OPT,     NULL, NULL,                0,                    TYPE_GC_NONE,   false,  false,  false,  false,  false) // 0x20
 TYPEINFO(ELEMENT_TYPE_INTERNAL,     NULL, NULL,                0,                    TYPE_GC_OTHER,  false,  false,  false,  false,  false) // 0x21
 TYPEINFO(ELEMENT_TYPE_CMOD_INTERNAL,NULL, NULL,                0,                    TYPE_GC_NONE,   false,  false,  false,  false,  false) // 0x22
-TYPEINFO(ELEMENT_TYPE_SELF,         NULL, NULL,                NO_SIZE,              TYPE_GC_OTHER,  false,  false,  false,  false,  false) // 0x23
-TYPEINFO(ELEMENT_TYPE_PROJ,         NULL, NULL,                NO_SIZE,              TYPE_GC_OTHER,  false,  false,  false,  false,  false) // 0x24

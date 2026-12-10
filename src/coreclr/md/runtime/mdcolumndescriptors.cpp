@@ -163,16 +163,11 @@ const BYTE CMiniMdBase::s_MethodSpecCol[] = {2,
 const BYTE CMiniMdBase::s_GenericParamConstraintCol[] = {1,
   42,0,2,  64,2,2,
 };
-const BYTE CMiniMdBase::s_TypeRuleCol[] = {4,
-  76,0,2,  97,2,2,  97,4,2,  103,6,2,  103,8,2,
-  76,0,2,  97,2,2,  97,4,2,  103,6,4,  103,10,4,
-  76,0,4,  97,4,2,  97,6,2,  103,8,2,  103,10,2,
-  76,0,4,  97,4,2,  97,6,2,  103,8,4,  103,12,4,
-};
 #ifdef FEATURE_METADATA_EMIT_PORTABLE_PDB
 // Dummy descriptors to fill the gap to 0x30
 // Our parsing process assumes that each colum def will have at least 1 entry,
 // so add enough bytes for a full table descriptor (1 + sizeof(CMiniColDef) bytes)
+const BYTE CMiniMdBase::s_Dummy1Col[] = { 0, 0, 0, 0 };
 const BYTE CMiniMdBase::s_Dummy2Col[] = { 0, 0, 0, 0 };
 const BYTE CMiniMdBase::s_Dummy3Col[] = { 0, 0, 0, 0 };
 // Actual portable PDB tables descriptors
@@ -251,9 +246,9 @@ s_NestedClassCol,
 s_GenericParamCol,
 s_MethodSpecCol,
 s_GenericParamConstraintCol,
-s_TypeRuleCol,
 #ifdef FEATURE_METADATA_EMIT_PORTABLE_PDB
 // Dummy descriptors to fill the gap to 0x30
+s_Dummy1Col,
 s_Dummy2Col,
 s_Dummy3Col,
 // Actual portable PDB tables descriptors

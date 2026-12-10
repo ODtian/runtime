@@ -60,7 +60,7 @@ namespace ILCompiler.DependencyAnalysis
             if (method.OwningType.IsValueType && !method.Signature.IsStatic)
                 dependencies.Add(factory.MethodEntrypoint(method, unboxingStub: true), "Reflection unboxing stub");
 
-            if (HasDirectEntrypoint(method))
+            if (!method.IsAbstract)
             {
                 if (method.IsSharedByGenericInstantiations)
                 {
@@ -79,11 +79,6 @@ namespace ILCompiler.DependencyAnalysis
 
             ReflectionVirtualInvokeMapNode.GetVirtualInvokeMapDependencies(ref dependencies, factory, method);
         }
-
-        // The instance entry is chosen by virtual invoke using the receiver's exact
-        // dispatch map, just like an abstract interface slot with a concrete target.
-        private static bool HasDirectEntrypoint(MethodDesc method) =>
-            !method.IsAbstract && !(method.IsVirtual && !method.Signature.IsStatic && method.OwningType.HasAssociatedTypes());
 
         internal static void AddSignatureDependency(ref DependencyList dependencies, NodeFactory factory, TypeSystemEntity referent, TypeDesc type, string reason, bool isOut)
         {
@@ -166,7 +161,7 @@ namespace ILCompiler.DependencyAnalysis
                 if (ReflectionVirtualInvokeMapNode.NeedsVirtualInvokeInfo(factory, method))
                     flags |= InvokeTableFlags.HasVirtualInvoke;
 
-                if (HasDirectEntrypoint(method))
+                if (!method.IsAbstract)
                     flags |= InvokeTableFlags.HasEntrypoint;
 
                 if (!factory.MetadataManager.HasReflectionInvokeStubForInvokableMethod(method))
