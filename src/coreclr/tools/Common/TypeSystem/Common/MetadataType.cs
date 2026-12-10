@@ -112,6 +112,143 @@ namespace Internal.TypeSystem
                 return (GetTypeFlags(TypeFlags.IsInlineArray | TypeFlags.AttributeCacheComputed) & TypeFlags.IsInlineArray) != 0;
             }
         }
+
+        public virtual bool TryGetInlineArrayConstParameterIndex(out int parameterIndex)
+        {
+            parameterIndex = -1;
+            return false;
+        }
+
+        private const int MaxConstDecodeDepth = 32;
+
+        private static bool TryDecodeConstHexDigit(MetadataType type, out ulong digit)
+        {
+            digit = 0;
+            if (!type.IsValueType || type.HasInstantiation ||
+                type.Module != type.Context.SystemModule ||
+                type.Namespace != "System.Runtime.CompilerServices"u8)
+            {
+                return false;
+            }
+
+            Utf8Span name = type.Name;
+            if (name.Length != 9 || !name.StartsWith("ConstHex"u8))
+                return false;
+
+            byte ch = name.AsSpan()[8];
+            if (ch >= (byte)'0' && ch <= (byte)'9')
+            {
+                digit = (ulong)(ch - (byte)'0');
+                return true;
+            }
+            if (ch >= (byte)'A' && ch <= (byte)'F')
+            {
+                digit = (ulong)(10 + (ch - (byte)'A'));
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool TryDecodeConstMagnitude(TypeDesc type, int depth, out ulong value)
+        {
+            value = 0;
+            if (depth > MaxConstDecodeDepth || type is not MetadataType mdType || !mdType.IsValueType ||
+                mdType.Module != mdType.Context.SystemModule ||
+                mdType.Namespace != "System.Runtime.CompilerServices"u8)
+            {
+                return false;
+            }
+
+            if (!mdType.HasInstantiation)
+            {
+                return TryDecodeConstHexDigit(mdType, out value);
+            }
+
+            if (mdType.Instantiation.Length != 2 || mdType.Name != "ConstCat`2"u8)
+                return false;
+
+            if (!TryDecodeConstMagnitude(mdType.Instantiation[0], depth + 1, out ulong high) ||
+                high == 0 ||
+                (high & 0xF000_0000_0000_0000UL) != 0)
+            {
+                return false;
+            }
+
+            if (mdType.Instantiation[1] is not MetadataType lowType || !TryDecodeConstHexDigit(lowType, out ulong low))
+                return false;
+
+            value = (high << 4) | low;
+            return true;
+        }
+
+        public static bool TryDecodeConstUInt64(TypeDesc type, out ulong value, out bool isNegative)
+        {
+            value = 0;
+            isNegative = false;
+            if (type is not MetadataType mdType || !mdType.IsValueType ||
+                mdType.Module != mdType.Context.SystemModule ||
+                mdType.Namespace != "System.Runtime.CompilerServices"u8)
+            {
+                return false;
+            }
+
+            if (mdType.Instantiation.Length == 1 && mdType.Name == "ConstNeg`1"u8)
+            {
+                if (!TryDecodeConstMagnitude(mdType.Instantiation[0], 1, out ulong mag) || mag == 0)
+                    return false;
+
+                value = mag;
+                isNegative = true;
+                return true;
+            }
+
+            return TryDecodeConstMagnitude(mdType, 0, out value);
+        }
+
+        public static bool TryDecodeConstBool(TypeDesc type, out bool value)
+        {
+            value = false;
+            if (type is not MetadataType mdType || !mdType.IsValueType || mdType.HasInstantiation ||
+                mdType.Module != mdType.Context.SystemModule ||
+                mdType.Namespace != "System.Runtime.CompilerServices"u8)
+            {
+                return false;
+            }
+
+            if (mdType.Name == "ConstBoolFalse"u8)
+            {
+                value = false;
+                return true;
+            }
+            if (mdType.Name == "ConstBoolTrue"u8)
+            {
+                value = true;
+                return true;
+            }
+
+            return false;
+        }
+
+        public static bool TryDecodeConstInt32(TypeDesc type, out int value)
+        {
+            value = 0;
+            if (!TryDecodeConstUInt64(type, out ulong raw, out bool isNegative))
+                return false;
+
+            if (isNegative)
+            {
+                if (raw > 0x8000_0000UL)
+                    return false;
+                value = unchecked((int)(0UL - raw));
+                return true;
+            }
+
+            if (raw > 0x7FFF_FFFFUL)
+                return false;
+            value = unchecked((int)raw);
+            return true;
+        }
     }
 
     public struct ClassLayoutMetadata

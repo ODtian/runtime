@@ -14,7 +14,16 @@ namespace Internal.TypeSystem
         // Properties that are passed through from the type definition
         public override ClassLayoutMetadata GetClassLayout()
         {
-            return _typeDef.GetClassLayout();
+            ClassLayoutMetadata layout = _typeDef.GetClassLayout();
+            if (_typeDef.IsInlineArray && layout.InlineArrayLength == 0 &&
+                _typeDef.TryGetInlineArrayConstParameterIndex(out int paramIndex) &&
+                (uint)paramIndex < (uint)_instantiation.Length &&
+                MetadataType.TryDecodeConstInt32(_instantiation[paramIndex], out int length) &&
+                length > 0)
+            {
+                layout.InlineArrayLength = length;
+            }
+            return layout;
         }
 
         public override bool IsExplicitLayout

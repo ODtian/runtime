@@ -7,6 +7,8 @@
 
 #include "common.h"
 #include "associatedtype.h"
+#include "constgeneric.h"
+#include "stubgen.h"
 #include <inttypes.h>
 #include "jitinterface.h"
 #include "codeman.h"
@@ -7718,6 +7720,140 @@ static bool getILIntrinsicImplementationForScopedExtensionDispatch(
     return true;
 }
 
+static bool getILIntrinsicImplementationForConstValue(
+    MethodInfoWorkerContext& cxt,
+    CORINFO_METHOD_INFO* methInfo,
+    SigPointer* localSig)
+{
+    STANDARD_VM_CONTRACT;
+
+    MethodDesc* ftn = cxt.Method;
+    _ASSERTE(CoreLibBinder::IsClass(ftn->GetMethodTable(), CLASS__CONST_VALUE));
+
+    if (!ftn->HasMethodInstantiation())
+        return false;
+
+    if (ftn->GetMemberDef() != CoreLibBinder::GetMethod(METHOD__CONST_VALUE__GET)->GetMemberDef())
+        return false;
+
+    Instantiation args = ftn->GetMethodInstantiation();
+    if (args.GetNumArgs() != 2)
+        return false;
+
+    TypeHandle constType = args[0];
+    TypeHandle targetType = args[1];
+    if (constType.IsNull() || targetType.IsNull() ||
+        constType.IsCanonicalSubtype() || targetType.IsCanonicalSubtype())
+        return false;
+
+    CorElementType et = targetType.GetInternalCorElementType();
+    bool emitI8 = false;
+    INT32 i4Val = 0;
+    INT64 i8Val = 0;
+
+    if (et == ELEMENT_TYPE_BOOLEAN)
+    {
+        bool bVal = false;
+        if (!ConstGeneric::TryDecodeBool(constType, &bVal))
+            return false;
+        i4Val = bVal ? 1 : 0;
+    }
+    else
+    {
+        uint64_t raw = 0;
+        bool isNegative = false;
+        if (!ConstGeneric::TryDecodeUInt64(constType, &raw, &isNegative))
+            return false;
+
+        switch (et)
+        {
+            case ELEMENT_TYPE_I1:
+                if (isNegative ? raw > 0x80ULL : raw > 0x7FULL)
+                    return false;
+                i4Val = isNegative ? static_cast<INT32>(static_cast<INT8>(0ULL - raw)) : static_cast<INT32>(static_cast<INT8>(raw));
+                break;
+
+            case ELEMENT_TYPE_U1:
+                if (isNegative || raw > 0xFFULL)
+                    return false;
+                i4Val = static_cast<INT32>(static_cast<UINT8>(raw));
+                break;
+
+            case ELEMENT_TYPE_I2:
+                if (isNegative ? raw > 0x8000ULL : raw > 0x7FFFULL)
+                    return false;
+                i4Val = isNegative ? static_cast<INT32>(static_cast<INT16>(0ULL - raw)) : static_cast<INT32>(static_cast<INT16>(raw));
+                break;
+
+            case ELEMENT_TYPE_U2:
+            case ELEMENT_TYPE_CHAR:
+                if (isNegative || raw > 0xFFFFULL)
+                    return false;
+                i4Val = static_cast<INT32>(static_cast<UINT16>(raw));
+                break;
+
+            case ELEMENT_TYPE_I4:
+                if (isNegative ? raw > 0x80000000ULL : raw > 0x7FFFFFFFULL)
+                    return false;
+                i4Val = isNegative ? static_cast<INT32>(0ULL - raw) : static_cast<INT32>(raw);
+                break;
+
+            case ELEMENT_TYPE_U4:
+                if (isNegative || raw > 0xFFFFFFFFULL)
+                    return false;
+                i4Val = static_cast<INT32>(static_cast<UINT32>(raw));
+                break;
+
+            case ELEMENT_TYPE_I8:
+                if (isNegative ? raw > 0x8000000000000000ULL : raw > 0x7FFFFFFFFFFFFFFFULL)
+                    return false;
+                emitI8 = true;
+                i8Val = isNegative ? static_cast<INT64>(0ULL - raw) : static_cast<INT64>(raw);
+                break;
+
+            case ELEMENT_TYPE_U8:
+                if (isNegative)
+                    return false;
+                emitI8 = true;
+                i8Val = static_cast<INT64>(raw);
+                break;
+
+            default:
+                return false;
+        }
+    }
+
+    NewHolder<ILStubResolver> ilResolver = new ILStubResolver();
+    ilResolver->SetStubMethodDesc(ftn);
+
+    SigTypeContext genericContext;
+    SigTypeContext::InitTypeContext(ftn, &genericContext);
+
+    ILStubLinker sl(
+        ftn->GetModule(),
+        ftn->GetSignature(),
+        &genericContext,
+        ftn,
+        ILSTUB_LINKER_FLAG_NONE);
+
+    ILCodeStream* pCode = sl.NewCodeStream(ILStubLinker::kDispatch);
+    if (emitI8)
+    {
+        pCode->EmitLDC_I8(i8Val);
+    }
+    else
+    {
+        pCode->EmitLDC_I4(i4Val);
+    }
+    pCode->EmitRET();
+
+    cxt.Header = ilResolver->FinalizeILStub(&sl);
+    cxt.TransientResolver = ilResolver.Extract();
+    getMethodInfoILMethodHeaderHelper(cxt.Header, methInfo);
+    *localSig = SigPointer(cxt.Header->LocalVarSig, cxt.Header->cbLocalVarSig);
+    return true;
+}
+
 //---------------------------------------------------------------------------------------
 //
 COR_ILMETHOD_DECODER* CEEInfo::getMethodInfoWorker(
@@ -7775,6 +7911,10 @@ COR_ILMETHOD_DECODER* CEEInfo::getMethodInfoWorker(
             else if (CoreLibBinder::IsClass(pMT, CLASS__SCOPED_EXTENSION_DISPATCH))
             {
                 fILIntrinsic = getILIntrinsicImplementationForScopedExtensionDispatch(ftn, methInfo, &localSig);
+            }
+            else if (CoreLibBinder::IsClass(pMT, CLASS__CONST_VALUE))
+            {
+                fILIntrinsic = getILIntrinsicImplementationForConstValue(cxt, methInfo, &localSig);
             }
             else if (CoreLibBinder::IsClass(pMT, CLASS__INSTANCE_CALLI_HELPER))
             {

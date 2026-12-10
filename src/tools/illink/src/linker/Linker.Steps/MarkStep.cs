@@ -2259,10 +2259,17 @@ namespace Mono.Linker.Steps
             MarkCustomAttributes(type, new DependencyInfo(DependencyKind.CustomAttribute, type), typeOrigin);
             MarkSecurityDeclarations(type, new DependencyInfo(DependencyKind.CustomAttribute, type), typeOrigin);
 
-            // A kept type can serve as a static witness or associated type provider without being instantiated.
+            // A kept type can serve as a static witness, associated type provider, or const/pack carrier without being instantiated.
+            bool isConstOrPackCarrier = type.HasInterfaces && type.Interfaces.Any(static iface =>
+            {
+                TypeReference ifaceType = iface.InterfaceType.GetElementType();
+                return ifaceType.Namespace == "System.Runtime.CompilerServices" &&
+                    ifaceType.Name is "IConstUInt64" or "IConstNegative" or "IConstBool" or "ITypePack`1" or "ITypePackWitness";
+            });
             foreach (var method in type.Methods)
             {
                 if (method.IsStatic && (
+                    (isConstOrPackCarrier && !method.IsConstructor) ||
                     (method.Name == "<CreateScopedExtensionWitness>" && method.HasOverrides &&
                      method.Overrides.Any(static slot =>
                          slot.DeclaringType.GetElementType().Namespace == "System.Runtime.CompilerServices" &&
@@ -3594,7 +3601,8 @@ namespace Mono.Linker.Steps
                 return false;
 
             foreach (var customAttribute in type.CustomAttributes)
-                if (customAttribute.AttributeType.IsTypeOf("System.Runtime.CompilerServices", "InlineArrayAttribute"))
+                if (customAttribute.AttributeType.IsTypeOf("System.Runtime.CompilerServices", "InlineArrayAttribute") ||
+                    customAttribute.AttributeType.IsTypeOf("System.Runtime.CompilerServices", "InlineArrayConstAttribute"))
                     return true;
 
             return false;

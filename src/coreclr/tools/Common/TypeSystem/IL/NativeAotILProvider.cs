@@ -134,6 +134,10 @@ namespace Internal.IL
                     target.GetTypicalMethodDefinition() is EcmaMethod body)
                     return new InstantiatedMethodIL(method, EcmaMethodIL.Create(body));
             }
+            else if (owningType.Name == "ConstValue"u8 && owningType.Namespace == "System.Runtime.CompilerServices"u8)
+            {
+                return RuntimeHelpersIntrinsics.EmitConstValueIL(method);
+            }
             else if (owningType.Name == "Comparer`1"u8)
             {
                 if (method.Name == "Create"u8 && owningType.Namespace == "System.Collections.Generic"u8)

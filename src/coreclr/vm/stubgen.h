@@ -1002,6 +1002,8 @@ public:
     void EmitLDARG      (unsigned uArgIdx);
     void EmitLDARGA     (unsigned uArgIdx);
     void EmitLDC        (DWORD_PTR uConst);
+    void EmitLDC_I4     (INT32 iConst);
+    void EmitLDC_I8     (INT64 iConst);
     void EmitLDC_R4     (float fConst);
     void EmitLDC_R8     (double dConst);
     void EmitLDELEMA    (int token);

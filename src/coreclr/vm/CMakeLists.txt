@@ -93,6 +93,7 @@ set(VM_SOURCES_DAC_AND_WKS_COMMON
     gchandleutilities.cpp
     genericdict.cpp
     associatedtype.cpp
+    constgeneric.cpp
     generics.cpp
     genmeth.cpp
     hash.cpp

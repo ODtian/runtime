@@ -7,6 +7,7 @@
 
 #include "common.h"
 #include "associatedtype.h"
+#include "constgeneric.h"
 
 #include "methodtablebuilder.h"
 
@@ -1770,8 +1771,8 @@ MethodTableBuilder::BuildMethodTableThrowing(
 
     if (IsValueClass())
     {
-        const void* pVal;                  // The custom value.
-        ULONG       cbVal;                 // Size of the custom value.
+        const void* pVal = nullptr;        // The custom value.
+        ULONG       cbVal = 0;             // Size of the custom value.
         HRESULT hr = GetCustomAttribute(bmtInternal->pType->GetTypeDefToken(),
             WellKnownAttribute::InlineArrayAttribute,
             &pVal, &cbVal);
@@ -1805,6 +1806,60 @@ MethodTableBuilder::BuildMethodTableThrowing(
                 if (SUCCEEDED(GetMDImport()->GetClassTotalSize(cl, &classSize)) && classSize != 0)
                 {
                     BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_EXPLICIT_SIZE);
+                }
+            }
+        }
+        else
+        {
+            pVal = nullptr;
+            cbVal = 0;
+            hr = GetCustomAttribute(bmtInternal->pType->GetTypeDefToken(),
+                WellKnownAttribute::InlineArrayConstAttribute,
+                &pVal, &cbVal);
+
+            if (hr == S_OK && pVal != nullptr)
+            {
+                if (bmtEnumFields->dwNumInstanceFields != 1)
+                {
+                    BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_FIELD_COUNT);
+                }
+
+                if (HasExplicitFieldOffsetLayout())
+                {
+                    BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_EXPLICIT);
+                }
+
+                ULONG classSize;
+                if (SUCCEEDED(GetMDImport()->GetClassTotalSize(cl, &classSize)) && classSize != 0)
+                {
+                    BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_EXPLICIT_SIZE);
+                }
+
+                if (cbVal < (sizeof(INT32) + 2))
+                {
+                    BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_LENGTH);
+                }
+
+                INT32 paramIndex = GET_UNALIGNED_VAL32((byte*)pVal + 2);
+                if (paramIndex < 0 || (DWORD)paramIndex >= bmtGenerics->GetNumGenericArgs())
+                {
+                    BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_LENGTH);
+                }
+
+                if (bmtGenerics->fContainsGenericVariables)
+                {
+                    GetHalfBakedClass()->SetIsInlineArray();
+                }
+                else
+                {
+                    INT32 repeat = 0;
+                    if (!ConstGeneric::TryDecodeInt32(bmtGenerics->GetInstantiation()[paramIndex], &repeat) || repeat <= 0)
+                    {
+                        BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_LENGTH);
+                    }
+
+                    bmtFP->NumInlineArrayElements = repeat;
+                    GetHalfBakedClass()->SetIsInlineArray();
                 }
             }
         }

@@ -125,6 +125,15 @@ namespace Internal.IL
                 return GetMethodIL(scopedDispatch);
             }
 
+            if (mdType.Name == "ConstValue"u8 && mdType.Namespace == "System.Runtime.CompilerServices"u8 &&
+                method.Instantiation.Length == 2 &&
+                (method.Instantiation[1].IsPrimitive || _compilationModuleGroup.VersionsWithType(method.Instantiation[1])) &&
+                (_compilationModuleGroup.VersionsWithType(method.Instantiation[0]) ||
+                 (method.Instantiation[0] is MetadataType constCarrierType && constCarrierType.Module == method.Context.SystemModule)))
+            {
+                return RuntimeHelpersIntrinsics.EmitConstValueIL(method);
+            }
+
             if (mdType.Name == "Interlocked"u8 && mdType.Namespace == "System.Threading"u8)
             {
                 return InterlockedIntrinsics.EmitIL(_compilationModuleGroup, method);

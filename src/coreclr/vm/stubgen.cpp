@@ -1489,6 +1489,54 @@ void ILCodeStream::EmitLDC(DWORD_PTR uConst)
 #endif
         , 1, uConst);
 }
+void ILCodeStream::EmitLDC_I4(INT32 iConst)
+{
+    WRAPPER_NO_CONTRACT;
+    if (iConst == -1)
+    {
+        Emit(CEE_LDC_I4_M1, 1, 0);
+    }
+    else if (iConst >= 0 && iConst <= 8)
+    {
+        Emit((ILInstrEnum)((UINT_PTR)CEE_LDC_I4_0 + (UINT_PTR)iConst), 1, 0);
+    }
+    else if (iConst >= INT8_MIN && iConst <= INT8_MAX)
+    {
+        Emit(CEE_LDC_I4_S, 1, (UINT_PTR)(UINT8)(INT8)iConst);
+    }
+    else
+    {
+        Emit(CEE_LDC_I4, 1, (UINT_PTR)(UINT32)iConst);
+    }
+}
+void ILCodeStream::EmitLDC_I8(INT64 iConst)
+{
+    WRAPPER_NO_CONTRACT;
+    if (iConst >= INT32_MIN && iConst <= INT32_MAX)
+    {
+        EmitLDC_I4(static_cast<INT32>(iConst));
+        EmitCONV_I8();
+    }
+    else if (static_cast<UINT64>(iConst) <= UINT32_MAX)
+    {
+        EmitLDC_I4(static_cast<INT32>(static_cast<UINT32>(static_cast<UINT64>(iConst))));
+        EmitCONV_U8();
+    }
+    else
+    {
+#ifdef TARGET_64BIT
+        Emit(CEE_LDC_I8, 1, static_cast<UINT_PTR>(static_cast<UINT64>(iConst)));
+#else
+        EmitLDC_I4(static_cast<INT32>(static_cast<UINT32>(static_cast<UINT64>(iConst) >> 32)));
+        EmitCONV_U8();
+        EmitLDC_I4(32);
+        Emit(CEE_SHL, -1, 0);
+        EmitLDC_I4(static_cast<INT32>(static_cast<UINT32>(static_cast<UINT64>(iConst))));
+        EmitCONV_U8();
+        Emit(CEE_OR, -1, 0);
+#endif
+    }
+}
 void ILCodeStream::EmitLDC_R4(float fConst)
 {
     WRAPPER_NO_CONTRACT;

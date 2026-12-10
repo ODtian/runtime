@@ -59,6 +59,147 @@ namespace Internal.IL.Stubs
             return null;
         }
 
+        public static MethodIL EmitConstValueIL(MethodDesc method)
+        {
+            var owner = (MetadataType)method.OwningType;
+            if (owner.Module != method.Context.SystemModule ||
+                method.Name != "Get"u8 ||
+                method.Instantiation.Length != 2 ||
+                method.IsTypicalMethodDefinition)
+            {
+                return null;
+            }
+
+            TypeDesc constType = method.Instantiation[0];
+            TypeDesc targetType = method.Instantiation[1];
+            if (constType.IsCanonicalSubtype(CanonicalFormKind.Any) ||
+                targetType.IsCanonicalSubtype(CanonicalFormKind.Any))
+            {
+                return null;
+            }
+
+            TypeFlags category = targetType.UnderlyingType.Category;
+            bool emitI8 = false;
+            int i4Val = 0;
+            long i8Val = 0;
+
+            if (category == TypeFlags.Boolean)
+            {
+                if (!MetadataType.TryDecodeConstBool(constType, out bool bVal))
+                    return null;
+                i4Val = bVal ? 1 : 0;
+            }
+            else
+            {
+                if (!MetadataType.TryDecodeConstUInt64(constType, out ulong raw, out bool isNegative))
+                    return null;
+
+                switch (category)
+                {
+                    case TypeFlags.SByte:
+                        if (isNegative ? raw > 0x80UL : raw > 0x7FUL)
+                            return null;
+                        i4Val = isNegative ? unchecked((sbyte)(0UL - raw)) : unchecked((sbyte)raw);
+                        break;
+
+                    case TypeFlags.Byte:
+                        if (isNegative || raw > 0xFFUL)
+                            return null;
+                        i4Val = unchecked((byte)raw);
+                        break;
+
+                    case TypeFlags.Int16:
+                        if (isNegative ? raw > 0x8000UL : raw > 0x7FFFUL)
+                            return null;
+                        i4Val = isNegative ? unchecked((short)(0UL - raw)) : unchecked((short)raw);
+                        break;
+
+                    case TypeFlags.UInt16:
+                    case TypeFlags.Char:
+                        if (isNegative || raw > 0xFFFFUL)
+                            return null;
+                        i4Val = unchecked((ushort)raw);
+                        break;
+
+                    case TypeFlags.Int32:
+                        if (isNegative ? raw > 0x8000_0000UL : raw > 0x7FFF_FFFFUL)
+                            return null;
+                        i4Val = isNegative ? unchecked((int)(0UL - raw)) : unchecked((int)raw);
+                        break;
+
+                    case TypeFlags.UInt32:
+                        if (isNegative || raw > 0xFFFF_FFFFUL)
+                            return null;
+                        i4Val = unchecked((int)(uint)raw);
+                        break;
+
+                    case TypeFlags.Int64:
+                        if (isNegative ? raw > 0x8000_0000_0000_0000UL : raw > 0x7FFF_FFFF_FFFF_FFFFUL)
+                            return null;
+                        emitI8 = true;
+                        i8Val = isNegative ? unchecked((long)(0UL - raw)) : unchecked((long)raw);
+                        break;
+
+                    case TypeFlags.UInt64:
+                        if (isNegative)
+                            return null;
+                        emitI8 = true;
+                        i8Val = unchecked((long)raw);
+                        break;
+
+                    default:
+                        return null;
+                }
+            }
+
+            byte[] ilBytes;
+            unchecked
+            {
+                if (emitI8)
+                {
+                    ilBytes = new byte[]
+                    {
+                        (byte)ILOpcode.ldc_i8,
+                        (byte)i8Val,
+                        (byte)(i8Val >> 8),
+                        (byte)(i8Val >> 16),
+                        (byte)(i8Val >> 24),
+                        (byte)(i8Val >> 32),
+                        (byte)(i8Val >> 40),
+                        (byte)(i8Val >> 48),
+                        (byte)(i8Val >> 56),
+                        (byte)ILOpcode.ret,
+                    };
+                }
+                else if (i4Val == -1)
+                {
+                    ilBytes = new byte[] { (byte)ILOpcode.ldc_i4_m1, (byte)ILOpcode.ret };
+                }
+                else if (i4Val >= 0 && i4Val <= 8)
+                {
+                    ilBytes = new byte[] { (byte)((int)ILOpcode.ldc_i4_0 + i4Val), (byte)ILOpcode.ret };
+                }
+                else if (i4Val >= sbyte.MinValue && i4Val <= sbyte.MaxValue)
+                {
+                    ilBytes = new byte[] { (byte)ILOpcode.ldc_i4_s, (byte)(sbyte)i4Val, (byte)ILOpcode.ret };
+                }
+                else
+                {
+                    ilBytes = new byte[]
+                    {
+                        (byte)ILOpcode.ldc_i4,
+                        (byte)i4Val,
+                        (byte)(i4Val >> 8),
+                        (byte)(i4Val >> 16),
+                        (byte)(i4Val >> 24),
+                        (byte)ILOpcode.ret,
+                    };
+                }
+            }
+
+            return new ILStubMethodIL(method, ilBytes, Array.Empty<LocalVariableDefinition>(), Array.Empty<object>());
+        }
+
         public static MethodIL EmitIL(MethodDesc method)
         {
             Debug.Assert(((MetadataType)method.OwningType).Name == "RuntimeHelpers"u8);

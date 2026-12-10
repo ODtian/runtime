@@ -7,6 +7,7 @@
 #include "common.h"
 
 #include "clsload.hpp"
+#include "constgeneric.h"
 #include "method.hpp"
 #include "class.h"
 #include "classcompat.h"
@@ -3163,22 +3164,25 @@ namespace
             WellKnownAttribute::InlineArrayAttribute,
             &pVal, &cbVal);
 
-        _ASSERTE(hr == S_OK);
-        if (hr != S_OK)
+        INT32 repeat = 0;
+        if (hr == S_OK)
         {
+            // Validity of the InlineArray attribute is checked at type-load time,
+            // so we only assert here as we should have already checked this and failed
+            // type load if this condition is false.
+            _ASSERTE(cbVal >= (sizeof(INT32) + 2));
+            if (cbVal < (sizeof(INT32) + 2))
+            {
+                return;
+            }
+
+            repeat = GET_UNALIGNED_VAL32((byte*)pVal + 2);
+        }
+        else if (!ConstGeneric::TryGetInlineArrayConstLength(pMT, &repeat))
+        {
+            _ASSERTE(hr == S_OK);
             ThrowHR(hr);
         }
-
-        // Validity of the InlineArray attribute is checked at type-load time,
-        // so we only assert here as we should have already checked this and failed
-        // type load if this condition is false.
-        _ASSERTE(cbVal >= (sizeof(INT32) + 2));
-        if (cbVal <= (sizeof(INT32) + 2))
-        {
-            return;
-        }
-
-        INT32 repeat = GET_UNALIGNED_VAL32((byte*)pVal + 2);
 
         // Use the one FieldDesc to calculate the Swift intervals
         // Use FieldDescs to calculate the Swift intervals
