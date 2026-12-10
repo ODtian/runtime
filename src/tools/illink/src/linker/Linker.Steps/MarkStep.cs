@@ -2287,10 +2287,10 @@ namespace Mono.Linker.Steps
             foreach (var method in type.Methods)
             {
                 if (method.HasTypeRules && method.TypeRules.Any(static rule => rule.Kind == 1) ||
-                    method.IsStatic && method.Name == "<CreateScopedExtensionReceiver>" && method.HasOverrides &&
+                    method.IsStatic && method.Name == "<CreateScopedExtensionWitness>" && method.HasOverrides &&
                     method.Overrides.Any(static slot =>
                         slot.DeclaringType.GetElementType().Namespace == "System.Runtime.CompilerServices" &&
-                        slot.DeclaringType.GetElementType().Name == "IScopedExtensionReceiver`1"))
+                        slot.DeclaringType.GetElementType().Name == "IScopedExtensionWitness`1"))
                 {
                     MarkMethod(method, new DependencyInfo(DependencyKind.MethodForSpecialType, type), typeOrigin);
                 }

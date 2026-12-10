@@ -3,86 +3,13 @@
 
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 
 namespace System.Runtime.CompilerServices;
 
 [EditorBrowsable(EditorBrowsableState.Never)]
-public readonly ref struct ScopedExtensionSource
+public interface IScopedExtensionWitness<TSelf> where TSelf : allows ref struct
 {
-    private readonly ref byte _receiver;
-    private readonly RuntimeTypeHandle _receiverType;
-
-    internal ScopedExtensionSource(ref byte receiver, RuntimeTypeHandle receiverType)
-    {
-        _receiver = ref receiver;
-        _receiverType = receiverType;
-    }
-
-    public ref T Reference<T>() where T : allows ref struct
-    {
-        if (!_receiverType.Equals(typeof(T).TypeHandle))
-            throw new InvalidCastException();
-
-        return ref Unsafe.As<byte, T>(ref _receiver);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public T Value<T>() where T : allows ref struct
-    {
-        if (_receiverType.Equals(typeof(T).TypeHandle))
-            return Unsafe.As<byte, T>(ref _receiver);
-
-        return ConvertValue<T>();
-    }
-
-    private T ConvertValue<T>() where T : allows ref struct
-    {
-        Type? sourceType = Type.GetTypeFromHandle(_receiverType);
-        if (sourceType is null || sourceType.IsByRefLike || typeof(T).IsValueType)
-            throw new InvalidCastException();
-
-        object? reference = sourceType.IsValueType
-            ? RuntimeHelpers.Box(ref _receiver, _receiverType)
-            : Unsafe.As<byte, object?>(ref _receiver);
-        if (reference is not null && !typeof(T).IsInstanceOfType(reference))
-            throw new InvalidCastException();
-
-        return Unsafe.As<object?, T>(ref reference);
-    }
-}
-
-[EditorBrowsable(EditorBrowsableState.Never)]
-public ref struct ScopedExtensionReceiver<T> where T : allows ref struct
-{
-    private readonly ref byte _borrowed;
-    private T _value;
-
-    public ScopedExtensionReceiver(T value) => _value = value;
-
-    internal ScopedExtensionReceiver(ref T receiver)
-    {
-        _borrowed = ref Unsafe.As<T, byte>(ref receiver);
-        _value = default!;
-    }
-
-    [UnscopedRef]
-    public ref T Receiver
-    {
-        get
-        {
-            if (Unsafe.IsNullRef(ref _borrowed))
-                return ref _value;
-
-            return ref Unsafe.As<byte, T>(ref _borrowed);
-        }
-    }
-}
-
-[EditorBrowsable(EditorBrowsableState.Never)]
-public interface IScopedExtensionReceiver<T> where T : allows ref struct
-{
-    static abstract ScopedExtensionReceiver<T> Create(ScopedExtensionSource source);
+    static abstract TSelf Create<TReceiver>(ref TReceiver receiver) where TReceiver : allows ref struct;
 }
 
 [EditorBrowsable(EditorBrowsableState.Never)]
@@ -90,42 +17,83 @@ public static class ScopedExtensionDispatch
 {
     [Intrinsic]
     [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicMethods, typeof(ScopedExtensionDispatch))]
-    public static ScopedExtensionReceiver<TWitness> Bind<TReceiver, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicMethods)] TWitness>(ref TReceiver receiver)
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.NonSharedGeneric)]
+    public static ref TWitness Bind<TReceiver, TWitness>(ref TReceiver receiver, ref TWitness storage)
         where TReceiver : allows ref struct
         where TWitness : allows ref struct
     {
         if (typeof(TReceiver) == typeof(TWitness))
-            return new ScopedExtensionReceiver<TWitness>(ref Unsafe.As<TReceiver, TWitness>(ref receiver));
+            return ref Unsafe.As<TReceiver, TWitness>(ref receiver);
 
-        return Factory<TWitness>.Create(new ScopedExtensionSource(ref Unsafe.As<TReceiver, byte>(ref receiver), typeof(TReceiver).TypeHandle));
+        throw new InvalidCastException();
     }
 
-    // Code generators use this body when the supplied witness is known to
-    // implement the factory. The intrinsic retains Bind's signature for old callers.
-    private static ScopedExtensionReceiver<TWitness> BindWithFactory<TReceiver, TWitness>(ref TReceiver receiver)
+    // Code generators use this body when the supplied witness implements IScopedExtensionWitness<TWitness>.
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.NonSharedGeneric)]
+    private static ref TWitness BindWithWitness<TReceiver, TWitness>(ref TReceiver receiver, ref TWitness storage)
         where TReceiver : allows ref struct
-        where TWitness : IScopedExtensionReceiver<TWitness>, allows ref struct
+        where TWitness : IScopedExtensionWitness<TWitness>, allows ref struct
     {
         if (typeof(TReceiver) == typeof(TWitness))
-            return new ScopedExtensionReceiver<TWitness>(ref Unsafe.As<TReceiver, TWitness>(ref receiver));
+            return ref Unsafe.As<TReceiver, TWitness>(ref receiver);
 
-        return TWitness.Create(new ScopedExtensionSource(ref Unsafe.As<TReceiver, byte>(ref receiver), typeof(TReceiver).TypeHandle));
+        storage = TWitness.Create(ref Unsafe.AsRef(in receiver));
+        return ref storage;
     }
 
-    private delegate ScopedExtensionReceiver<T> CreateReceiver<T>(ScopedExtensionSource receiver) where T : allows ref struct;
-
-    private static class Factory<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicMethods)] T> where T : allows ref struct
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.NonSharedGeneric)]
+    public static ref TTarget BindReference<TReceiver, TTarget>(ref TReceiver receiver)
+        where TReceiver : allows ref struct
+        where TTarget : allows ref struct
     {
-        internal static readonly CreateReceiver<T> Create = Resolve();
+        if (typeof(TReceiver) == typeof(TTarget))
+            return ref Unsafe.As<TReceiver, TTarget>(ref receiver);
 
-        private static CreateReceiver<T> Resolve()
-        {
-            MethodInfo? method = typeof(T).GetMethod("<CreateScopedExtensionReceiver>",
-                BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, binder: null, [typeof(ScopedExtensionSource)], modifiers: null);
-            if (method is null)
-                throw new MissingMethodException(typeof(T).FullName, "<CreateScopedExtensionReceiver>");
+        throw new InvalidCastException();
+    }
 
-            return method.CreateDelegate<CreateReceiver<T>>();
-        }
+    [Intrinsic]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicMethods, typeof(ScopedExtensionDispatch))]
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.NonSharedGeneric)]
+    public static TTarget BindValue<TReceiver, TTarget>(ref TReceiver receiver)
+        where TReceiver : allows ref struct
+        where TTarget : allows ref struct
+    {
+        if (typeof(TReceiver) == typeof(TTarget))
+            return Unsafe.As<TReceiver, TTarget>(ref receiver);
+
+        return ConvertValue<TReceiver, TTarget>(ref receiver);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static TTarget ConvertValue<TReceiver, TTarget>(ref TReceiver receiver)
+        where TReceiver : allows ref struct
+        where TTarget : allows ref struct
+    {
+        if (typeof(TTarget).IsValueType || typeof(TReceiver).IsByRefLike)
+            throw new InvalidCastException();
+
+        object? reference = typeof(TReceiver).IsValueType
+            ? RuntimeHelpers.Box(ref Unsafe.As<TReceiver, byte>(ref receiver), typeof(TReceiver).TypeHandle)
+            : Unsafe.As<TReceiver, object?>(ref receiver);
+        if (reference is not null && !typeof(TTarget).IsInstanceOfType(reference))
+            throw new InvalidCastException();
+
+        return Unsafe.As<object?, TTarget>(ref reference);
+    }
+
+    // Code generators use this body when TReceiver is a reference type statically assignable to TTarget.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static TTarget BindReferenceValue<TReceiver, TTarget>(ref TReceiver receiver)
+        where TReceiver : allows ref struct
+        where TTarget : allows ref struct
+        => Unsafe.As<TReceiver, TTarget>(ref receiver);
+
+    // Code generators use this body when TReceiver is a non-byreflike value type statically assignable to reference type TTarget.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static TTarget BindBoxedValue<TReceiver, TTarget>(ref TReceiver receiver)
+    {
+        object? boxed = receiver;
+        return Unsafe.As<object?, TTarget>(ref boxed);
     }
 }

@@ -974,12 +974,25 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
         }
     }
 
+    const bool canSpecializeImpl = pMDescInCanonMT->IsIL() && !pMDescInCanonMT->IsNoMetadata() &&
+        (!pMDescInCanonMT->IsVirtual() || (pMDescInCanonMT->IsStatic() && !pMDescInCanonMT->IsInterface())) &&
+        !pMDescInCanonMT->IsAbstract() &&
+        IsMiNonSharedGeneric(pMDescInCanonMT->GetImplAttrs());
+
+    const bool specializeClassMethod = methodInst.IsEmpty() &&
+        !forceBoxedEntryPoint &&
+        !pExactMT->IsCanonicalMethodTable() &&
+        !pExactMT->IsSharedByGenericInstantiations() &&
+        !pExactMT->ContainsGenericVariables() &&
+        pExactMT->GetCanonicalMethodTable()->IsSharedByGenericInstantiations() &&
+        canSpecializeImpl;
+
     // This case covers nearly all "normal" (i.e. non-associate) MethodDescs.  Just return
     // the MethodDesc in the canonical method table.
     //
     // Also, it will be taken for methods which acquire their type context from the "this" parameter
     // - we don't need instantiating stubs for these.
-    if (!specificOwner && methodInst.IsEmpty()
+    if (!specificOwner && !specializeClassMethod && methodInst.IsEmpty()
         && (allowInstParam || !pMDescInCanonMT->RequiresInstArg())
         && (forceBoxedEntryPoint == pMDescInCanonMT->IsUnboxingStub())
         && (!forceRemotableMethod || !pMDescInCanonMT->IsInterface() || !pMDescInCanonMT->GetMethodTable()->IsSharedByGenericInstantiations())
@@ -1214,6 +1227,7 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
         // in turn refer to unboxed entry points.
 
         if (// Check if we're looking for something at the canonical instantiation
+            !specificOwner && !specializeClassMethod &&
             (allowInstParam || pExactMT->IsCanonicalMethodTable()) &&
             // Only value types have BoxedEntryPointStubs in the canonical method table
             pExactMT->IsValueType() &&
@@ -1254,9 +1268,7 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
         // An exact instantiation owns its code but also provides a dictionary for calls from shared code.
         const bool specialize = sharedInst && !methodInst.IsEmpty() &&
             !pExactMT->IsSharedByGenericInstantiations() &&
-            pMDescInCanonMT->IsIL() && !pMDescInCanonMT->IsNoMetadata() && !pMDescInCanonMT->IsVirtual() &&
-            !pMDescInCanonMT->IsAbstract() &&
-            IsMiNonSharedGeneric(pMDescInCanonMT->GetImplAttrs()) &&
+            canSpecializeImpl &&
             !pExactMT->ContainsGenericVariables() && !TypeHandle::IsCanonicalSubtypeInstantiation(methodInst) &&
             !MethodTable::ComputeContainsGenericVariables(methodInst);
 
@@ -1273,8 +1285,8 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
 
         // If getWrappedCode == true, we are looking for a wrapped MethodDesc
 
-        BOOL getWrappedCode = allowInstParam && sharedInst && !specialize;
-        BOOL getWrappedThenStub = sharedInst && !getWrappedCode;
+        BOOL getWrappedCode = allowInstParam && sharedInst && !specialize && !specializeClassMethod;
+        BOOL getWrappedThenStub = sharedInst && !getWrappedCode && !specializeClassMethod;
 
         CQuickBytes qbRepInst;
         TypeHandle *repInst = NULL;

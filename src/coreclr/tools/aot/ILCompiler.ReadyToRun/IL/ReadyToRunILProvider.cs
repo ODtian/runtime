@@ -117,11 +117,12 @@ namespace Internal.IL
             }
 
             if (mdType.Name == "ScopedExtensionDispatch"u8 && mdType.Namespace == "System.Runtime.CompilerServices"u8 &&
-                RuntimeHelpersIntrinsics.GetScopedExtensionFactoryBody(method) is MethodDesc scopedFactory &&
-                _compilationModuleGroup.VersionsWithMethodBody(scopedFactory) &&
+                RuntimeHelpersIntrinsics.GetScopedExtensionDispatchBody(method) is MethodDesc scopedDispatch &&
+                _compilationModuleGroup.VersionsWithMethodBody(scopedDispatch) &&
+                _compilationModuleGroup.VersionsWithType(method.Instantiation[0]) &&
                 _compilationModuleGroup.VersionsWithType(method.Instantiation[1]))
             {
-                return GetMethodIL(scopedFactory);
+                return GetMethodIL(scopedDispatch);
             }
 
             if (mdType.Name == "Interlocked"u8 && mdType.Namespace == "System.Threading"u8)

@@ -130,7 +130,7 @@ namespace Internal.IL
             }
             else if (owningType.Name == "ScopedExtensionDispatch"u8 && owningType.Namespace == "System.Runtime.CompilerServices"u8)
             {
-                if (RuntimeHelpersIntrinsics.GetScopedExtensionFactoryBody(method) is MethodDesc target &&
+                if (RuntimeHelpersIntrinsics.GetScopedExtensionDispatchBody(method) is MethodDesc target &&
                     target.GetTypicalMethodDefinition() is EcmaMethod body)
                     return new InstantiatedMethodIL(method, EcmaMethodIL.Create(body));
             }

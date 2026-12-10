@@ -5252,6 +5252,26 @@ void CEEInfo::getCallInfo(
         else if (!fIsStaticVirtualMethod)
         {
             pResult->thisTransform = CORINFO_DEREF_THIS;
+
+            if (!constrainedType.IsTypeDesc() &&
+                !constrainedType.IsValueType() &&
+                !constrainedType.IsInterface() &&
+                !constrainedType.IsSharedByGenericInstantiations() &&
+                constrainedType.AsMethodTable()->IsSealed() &&
+                pMD->GetMethodTable()->IsInterface() &&
+                !pMD->HasMethodInstantiation() &&
+                !exactType.IsTypeDesc() &&
+                !exactType.IsSharedByGenericInstantiations())
+            {
+                MethodTable* pObjMT = constrainedType.AsMethodTable();
+                MethodDesc* pDevirtMD = pObjMT->GetMethodDescForInterfaceMethod(exactType, pMD, FALSE /* throwOnConflict */);
+                if (pDevirtMD != NULL && !pDevirtMD->IsInterface() && !pDevirtMD->IsAbstract())
+                {
+                    pMDAfterConstraintResolution = pDevirtMD;
+                    fResolvedConstraint = TRUE;
+                    exactType = constrainedType;
+                }
+            }
         }
         else
         {
@@ -5344,6 +5364,10 @@ void CEEInfo::getCallInfo(
     if ((!fIsStaticVirtualMethod && !(flags & CORINFO_CALLINFO_CALLVIRT)) || fResolvedConstraint)
     {
         directCall = true;
+        if (fResolvedConstraint && pResult->thisTransform == CORINFO_DEREF_THIS)
+        {
+            resolvedCallVirt = true;
+        }
     }
     else
     {
@@ -5401,8 +5425,25 @@ void CEEInfo::getCallInfo(
             allowInstParam = FALSE;
         }
 
+        // Specialize non-virtual IL methods marked NonSharedGeneric when the exact declaring type is known.
+        if (!exactType.IsTypeDesc() &&
+            !exactType.IsSharedByGenericInstantiations() &&
+            !exactType.AsMethodTable()->IsCanonicalMethodTable() &&
+            exactType.AsMethodTable()->GetCanonicalMethodTable()->IsSharedByGenericInstantiations() &&
+            !pTargetMD->HasMethodInstantiation() &&
+            pTargetMD->IsIL() && !pTargetMD->IsNoMetadata() &&
+            (!pTargetMD->IsVirtual() || (pTargetMD->IsStatic() && !pTargetMD->IsInterface())) &&
+            !pTargetMD->IsAbstract() &&
+            IsMiNonSharedGeneric(pTargetMD->GetImplAttrs()))
+        {
+            pTargetMD = MethodDesc::FindOrCreateAssociatedMethodDesc(pTargetMD,
+                exactType.AsMethodTable(),
+                FALSE /* forceBoxedEntryPoint */,
+                Instantiation(),
+                FALSE /* allowInstParam */);
+        }
         // Create instantiating stub if necessary
-        if (!allowInstParam && pTargetMD->RequiresInstArg())
+        else if (!allowInstParam && pTargetMD->RequiresInstArg())
         {
             pTargetMD = MethodDesc::FindOrCreateAssociatedMethodDesc(pTargetMD,
                 exactType.AsMethodTable(),
@@ -7683,22 +7724,60 @@ static bool getILIntrinsicImplementationForScopedExtensionDispatch(
 {
     STANDARD_VM_CONTRACT;
 
-    if (!method->HasMethodInstantiation() ||
-        method->GetMemberDef() != CoreLibBinder::GetMethod(METHOD__SCOPED_EXTENSION_DISPATCH__BIND)->GetMemberDef())
+    if (!method->HasMethodInstantiation())
         return false;
 
+    mdMethodDef memberDef = method->GetMemberDef();
     Instantiation args = method->GetMethodInstantiation();
-    TypeHandle witness = args[1];
-    if (witness == args[0] || !witness.IsValueType())
+    if (args.GetNumArgs() != 2)
         return false;
 
-    MethodTable* factory = CoreLibBinder::GetClass(CLASS__SCOPED_EXTENSION_RECEIVER_FACTORY);
-    TypeHandle factoryType = ClassLoader::LoadGenericInstantiationThrowing(factory->GetModule(), factory->GetCl(),
-        Instantiation(&witness, 1));
-    if (!witness.AsMethodTable()->CanCastToInterface(factoryType.AsMethodTable()))
-        return false;
+    MethodDesc* body = NULL;
+    if (memberDef == CoreLibBinder::GetMethod(METHOD__SCOPED_EXTENSION_DISPATCH__BIND)->GetMemberDef())
+    {
+        TypeHandle witness = args[1];
+        if (witness == args[0] || !witness.IsValueType())
+            return false;
 
-    MethodDesc* body = CoreLibBinder::GetMethod(METHOD__SCOPED_EXTENSION_DISPATCH__BIND_WITH_FACTORY);
+        MethodTable* witnessInterface = CoreLibBinder::GetClass(CLASS__SCOPED_EXTENSION_WITNESS);
+        TypeHandle witnessInterfaceInst = ClassLoader::LoadGenericInstantiationThrowing(
+            witnessInterface->GetModule(), witnessInterface->GetCl(), Instantiation(&witness, 1));
+        if (!witness.AsMethodTable()->CanCastToInterface(witnessInterfaceInst.AsMethodTable()))
+            return false;
+
+        body = CoreLibBinder::GetMethod(METHOD__SCOPED_EXTENSION_DISPATCH__BIND_WITH_WITNESS);
+    }
+    else if (memberDef == CoreLibBinder::GetMethod(METHOD__SCOPED_EXTENSION_DISPATCH__BIND_VALUE)->GetMemberDef())
+    {
+        TypeHandle receiver = args[0];
+        TypeHandle target = args[1];
+        if (receiver == target || receiver.IsCanonicalSubtype() || target.IsCanonicalSubtype() || target.IsValueType())
+            return false;
+
+        if (!receiver.IsValueType())
+        {
+            if (!receiver.CanCastTo(target))
+                return false;
+
+            body = CoreLibBinder::GetMethod(METHOD__SCOPED_EXTENSION_DISPATCH__BIND_REFERENCE_VALUE);
+        }
+        else if (!receiver.IsByRefLike())
+        {
+            if (!receiver.CanCastTo(target))
+                return false;
+
+            body = CoreLibBinder::GetMethod(METHOD__SCOPED_EXTENSION_DISPATCH__BIND_BOXED_VALUE);
+        }
+        else
+        {
+            return false;
+        }
+    }
+    else
+    {
+        return false;
+    }
+
     COR_ILMETHOD_DECODER header(body->GetILHeader(), body->GetMDImport(), NULL);
     getMethodInfoILMethodHeaderHelper(&header, info);
     *localSig = SigPointer(header.LocalVarSig, header.cbLocalVarSig);

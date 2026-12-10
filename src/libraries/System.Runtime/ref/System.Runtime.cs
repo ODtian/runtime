@@ -14902,29 +14902,22 @@ namespace System.Runtime.CompilerServices
         public InlineCallableAttribute() { }
     }
     [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
-    public readonly ref partial struct ScopedExtensionSource
+    public partial interface IScopedExtensionWitness<TSelf> where TSelf : allows ref struct
     {
-        public ref T Reference<T>() where T : allows ref struct { throw null; }
-        public T Value<T>() where T : allows ref struct { throw null; }
-    }
-    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
-    public ref partial struct ScopedExtensionReceiver<T> where T : allows ref struct
-    {
-        public ScopedExtensionReceiver(T value) { throw null; }
-        [System.Diagnostics.CodeAnalysis.UnscopedRefAttribute]
-        public ref T Receiver { get { throw null; } }
-    }
-    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
-    public partial interface IScopedExtensionReceiver<T> where T : allows ref struct
-    {
-        static abstract System.Runtime.CompilerServices.ScopedExtensionReceiver<T> Create(System.Runtime.CompilerServices.ScopedExtensionSource source);
+        static abstract TSelf Create<TReceiver>(ref TReceiver receiver) where TReceiver : allows ref struct;
     }
     [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
     public static partial class ScopedExtensionDispatch
     {
-        public static System.Runtime.CompilerServices.ScopedExtensionReceiver<TWitness> Bind<TReceiver, [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembersAttribute(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicMethods)] TWitness>(ref TReceiver receiver)
+        public static ref TWitness Bind<TReceiver, TWitness>(ref TReceiver receiver, ref TWitness storage)
             where TReceiver : allows ref struct
             where TWitness : allows ref struct { throw null; }
+        public static ref TTarget BindReference<TReceiver, TTarget>(ref TReceiver receiver)
+            where TReceiver : allows ref struct
+            where TTarget : allows ref struct { throw null; }
+        public static TTarget BindValue<TReceiver, TTarget>(ref TReceiver receiver)
+            where TReceiver : allows ref struct
+            where TTarget : allows ref struct { throw null; }
     }
     public partial interface INotifyCompletion
     {
