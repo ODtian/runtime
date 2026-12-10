@@ -293,8 +293,316 @@ namespace
         return true;
     }
 
-    static bool GetBindingReturnSignature(
-        MethodTable* ownerMT,
+    static bool ResolveTokenToTypeDef(ModuleBase* pModuleBase, mdToken tk, Module** ppOutModule, mdTypeDef* pOutTypeDef)
+    {
+        STANDARD_VM_CONTRACT;
+
+        if (pModuleBase == nullptr || IsNilToken(tk))
+            return false;
+
+        if (TypeFromToken(tk) == mdtTypeDef)
+        {
+            if (!pModuleBase->IsFullModule())
+                return false;
+            *ppOutModule = static_cast<Module*>(pModuleBase);
+            *pOutTypeDef = tk;
+            return true;
+        }
+
+        if (TypeFromToken(tk) == mdtTypeRef)
+        {
+            Module* pFoundModule = nullptr;
+            mdToken foundTd = mdTokenNil;
+            if (!ClassLoader::ResolveTokenToTypeDefThrowing(pModuleBase, tk, &pFoundModule, &foundTd))
+                return false;
+            if (pFoundModule == nullptr || TypeFromToken(foundTd) != mdtTypeDef)
+                return false;
+            *ppOutModule = pFoundModule;
+            *pOutTypeDef = foundTd;
+            return true;
+        }
+
+        return false;
+    }
+
+    static bool IsObjectOrValueType(Module* pModule, mdTypeDef td)
+    {
+        LIMITED_METHOD_CONTRACT;
+        if (pModule == nullptr || !pModule->IsSystem())
+            return false;
+        LPCSTR name = nullptr;
+        LPCSTR ns = nullptr;
+        if (FAILED(pModule->GetMDImport()->GetNameOfTypeDef(td, &name, &ns)) || ns == nullptr || name == nullptr)
+            return false;
+        return strcmp(ns, "System") == 0 && (strcmp(name, "Object") == 0 || strcmp(name, "ValueType") == 0);
+    }
+
+    struct MetaTypeRef
+    {
+        Module* pModule = nullptr;
+        mdTypeDef typeDef = mdTypeDefNil;
+        Substitution subst;
+        bool hasSubst = false;
+    };
+
+    static bool ResolveSigToMetaType(
+        ModuleBase* pModule,
+        SigPointer sp,
+        const Substitution* pSubst,
+        MetaTypeRef* pOut,
+        SigBuilder* pInternalStorage,
+        int depth = 0)
+    {
+        STANDARD_VM_CONTRACT;
+        if (depth > 32 || pModule == nullptr)
+            return false;
+
+        while (true)
+        {
+            CorElementType peek = ELEMENT_TYPE_END;
+            if (FAILED(sp.PeekElemType(&peek)))
+                return false;
+            if (peek != ELEMENT_TYPE_VAR || pSubst == nullptr || pSubst->GetInst().IsNull())
+                break;
+
+            IfFailThrow(sp.GetElemType(NULL));
+            uint32_t index = 0;
+            IfFailThrow(sp.GetData(&index));
+            SigPointer inst = pSubst->GetInst();
+            for (uint32_t i = 0; i < index; i++)
+                IfFailThrow(inst.SkipExactlyOne());
+            pModule = pSubst->GetModule();
+            pSubst = pSubst->GetNext();
+            sp = inst;
+        }
+
+        CorElementType et = ELEMENT_TYPE_END;
+        IfFailThrow(sp.GetElemType(&et));
+
+        if (et == ELEMENT_TYPE_CLASS || et == ELEMENT_TYPE_VALUETYPE)
+        {
+            mdToken tk = mdTokenNil;
+            IfFailThrow(sp.GetToken(&tk));
+            if (!ResolveTokenToTypeDef(pModule, tk, &pOut->pModule, &pOut->typeDef))
+                return false;
+            pOut->hasSubst = false;
+            return true;
+        }
+
+        if (et == ELEMENT_TYPE_GENERICINST)
+        {
+            CorElementType sub = ELEMENT_TYPE_END;
+            IfFailThrow(sp.GetElemType(&sub));
+            if (sub == ELEMENT_TYPE_INTERNAL)
+            {
+                TypeHandle th;
+                IfFailThrow(sp.GetPointer((void**)&th));
+                if (th.IsNull() || th.IsTypeDesc() || th.IsCanonicalSubtype())
+                    return false;
+                pOut->pModule = th.GetModule();
+                pOut->typeDef = th.GetCl();
+            }
+            else if (sub == ELEMENT_TYPE_CLASS || sub == ELEMENT_TYPE_VALUETYPE)
+            {
+                mdToken tk = mdTokenNil;
+                IfFailThrow(sp.GetToken(&tk));
+                if (!ResolveTokenToTypeDef(pModule, tk, &pOut->pModule, &pOut->typeDef))
+                    return false;
+            }
+            else
+            {
+                return false;
+            }
+
+            uint32_t argCount = 0;
+            IfFailThrow(sp.GetData(&argCount));
+            pOut->subst = Substitution(pModule, sp, pSubst);
+            pOut->hasSubst = (argCount > 0);
+            return true;
+        }
+
+        if (et == ELEMENT_TYPE_INTERNAL)
+        {
+            TypeHandle th;
+            IfFailThrow(sp.GetPointer((void**)&th));
+            if (th.IsNull() || th.IsTypeDesc() || th.IsCanonicalSubtype())
+                return false;
+            MethodTable* mt = th.AsMethodTable();
+            pOut->pModule = mt->GetModule();
+            pOut->typeDef = mt->GetCl();
+            if (mt->HasInstantiation())
+            {
+                Instantiation inst = mt->GetInstantiation();
+                for (DWORD i = 0; i < inst.GetNumArgs(); i++)
+                {
+                    pInternalStorage->AppendElementType(ELEMENT_TYPE_INTERNAL);
+                    pInternalStorage->AppendPointer(inst[i].AsPtr());
+                }
+                DWORD cb = 0;
+                PCCOR_SIGNATURE pBytes = (PCCOR_SIGNATURE)pInternalStorage->GetSignature(&cb);
+                pOut->subst = Substitution(mt->GetModule(), SigPointer(pBytes, cb), nullptr);
+                pOut->hasSubst = true;
+            }
+            else
+            {
+                pOut->hasSubst = false;
+            }
+            return true;
+        }
+
+        return false;
+    }
+
+    static bool ResolveTokenOrSpecToMetaType(
+        Module* pModule,
+        mdToken tk,
+        const Substitution* pSubst,
+        MetaTypeRef* pOut,
+        SigBuilder* pInternalStorage)
+    {
+        STANDARD_VM_CONTRACT;
+        if (IsNilToken(tk) || pModule == nullptr)
+            return false;
+
+        if (TypeFromToken(tk) == mdtTypeSpec)
+        {
+            PCCOR_SIGNATURE pSig = nullptr;
+            ULONG cbSig = 0;
+            if (FAILED(pModule->GetMDImport()->GetTypeSpecFromToken(tk, &pSig, &cbSig)) || pSig == nullptr || cbSig == 0)
+                return false;
+            return ResolveSigToMetaType(pModule, SigPointer(pSig, cbSig), pSubst, pOut, pInternalStorage);
+        }
+
+        if (!ResolveTokenToTypeDef(pModule, tk, &pOut->pModule, &pOut->typeDef))
+            return false;
+        pOut->hasSubst = false;
+        return true;
+    }
+
+    static bool FindBindingOnTypeDefMeta(
+        Module* candidateModule,
+        mdTypeDef candidateTypeDef,
+        const Substitution* candidateSubst,
+        Module* descModule,
+        mdTypeDef descDef,
+        DWORD ifaceArity,
+        DWORD nonSelfIfaceArity,
+        PCCOR_SIGNATURE* nonSelfArgStarts,
+        PCCOR_SIGNATURE* nonSelfArgEnds,
+        ModuleBase* pProjModule,
+        const Substitution* pProjSubst,
+        DWORD gatArity,
+        MetaSig::CompareState* state,
+        mdMethodDef* pMethodDef)
+    {
+        STANDARD_VM_CONTRACT;
+
+        if (candidateModule == nullptr || !AssociatedType::HasAssociatedTypeBindingAttr(candidateModule))
+            return false;
+
+        IMDInternalImport* pImport = candidateModule->GetMDImport();
+        HENUMInternalHolder hEnum(pImport);
+        hEnum.EnumInit(mdtMethodDef, candidateTypeDef);
+
+        mdMethodDef md;
+        while (pImport->EnumNext(&hEnum, &md))
+        {
+            DWORD dwAttrs = 0;
+            if (FAILED(pImport->GetMethodDefProps(md, &dwAttrs)) || !IsMdStatic(dwAttrs))
+                continue;
+
+            if (pImport->GetCustomAttributeByName(md, kAssociatedTypeBindingAttrFullName, NULL, NULL) != S_OK)
+                continue;
+
+            PCCOR_SIGNATURE pSig = nullptr;
+            ULONG cbSig = 0;
+            if (FAILED(pImport->GetSigOfMethodDef(md, &cbSig, &pSig)) || pSig == nullptr || cbSig == 0)
+                continue;
+
+            SigPointer sp(pSig, cbSig);
+            uint32_t callConv = 0;
+            if (FAILED(sp.GetCallingConvInfo(&callConv)))
+                continue;
+
+            uint32_t methodArity = 0;
+            if ((callConv & IMAGE_CEE_CS_CALLCONV_GENERIC) != 0)
+            {
+                if (FAILED(sp.GetData(&methodArity)))
+                    continue;
+            }
+            if (methodArity != gatArity)
+                continue;
+
+            uint32_t paramCount = 0;
+            if (FAILED(sp.GetData(&paramCount)) || paramCount != 1)
+                continue;
+
+            if (FAILED(sp.SkipExactlyOne()))
+                continue;
+
+            CorElementType elemType = ELEMENT_TYPE_END;
+            if (FAILED(sp.GetElemType(&elemType)) || elemType != ELEMENT_TYPE_GENERICINST)
+                continue;
+
+            CorElementType subType = ELEMENT_TYPE_END;
+            if (FAILED(sp.GetElemType(&subType)) || (subType != ELEMENT_TYPE_CLASS && subType != ELEMENT_TYPE_VALUETYPE))
+                continue;
+
+            mdToken tkParamDesc = mdTokenNil;
+            if (FAILED(sp.GetToken(&tkParamDesc)))
+                continue;
+
+            Module* paramDescModule = nullptr;
+            mdTypeDef paramDescDef = mdTypeDefNil;
+            if (!ResolveTokenToTypeDef(candidateModule, tkParamDesc, &paramDescModule, &paramDescDef))
+                continue;
+
+            if (paramDescModule != descModule || paramDescDef != descDef)
+                continue;
+
+            uint32_t paramArgCount = 0;
+            if (FAILED(sp.GetData(&paramArgCount)) || paramArgCount != ifaceArity + gatArity)
+                continue;
+
+            bool ifaceArgsMatch = true;
+            for (DWORD i = 0; i < nonSelfIfaceArity; i++)
+            {
+                PCCOR_SIGNATURE pArgStart = sp.GetPtr();
+                IfFailThrow(sp.SkipExactlyOne());
+                PCCOR_SIGNATURE pArgEnd = sp.GetPtr();
+                PCCOR_SIGNATURE pExpectedStart = nonSelfArgStarts[i];
+                PCCOR_SIGNATURE pExpectedEnd = nonSelfArgEnds[i];
+                MetaSig::CompareState cmpState = *state;
+                cmpState.MethodArgSubst1 = nullptr;
+                cmpState.MethodArgSubst2 = nullptr;
+                if (!MetaSig::CompareElementType(
+                        pArgStart,
+                        pExpectedStart,
+                        pArgEnd,
+                        pExpectedEnd,
+                        candidateModule,
+                        pProjModule,
+                        candidateSubst,
+                        pProjSubst,
+                        &cmpState))
+                {
+                    ifaceArgsMatch = false;
+                    break;
+                }
+            }
+
+            if (ifaceArgsMatch)
+            {
+                *pMethodDef = md;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    static bool GetBindingReturnSignatureFromModule(
+        Module* ownerModule,
         mdMethodDef bindingMethodDef,
         PCCOR_SIGNATURE* ppRetStart,
         PCCOR_SIGNATURE* ppRetEnd)
@@ -309,7 +617,7 @@ namespace
 
         PCCOR_SIGNATURE pSig = nullptr;
         ULONG cbSig = 0;
-        IfFailThrow(ownerMT->GetMDImport()->GetSigOfMethodDef(bindingMethodDef, &cbSig, &pSig));
+        IfFailThrow(ownerModule->GetMDImport()->GetSigOfMethodDef(bindingMethodDef, &cbSig, &pSig));
         SigPointer sp(pSig, cbSig);
 
         uint32_t callConv = 0;
@@ -326,6 +634,16 @@ namespace
         IfFailThrow(sp.SkipExactlyOne());
         *ppRetEnd = sp.GetPtr();
         return true;
+    }
+
+    static bool GetBindingReturnSignature(
+        MethodTable* ownerMT,
+        mdMethodDef bindingMethodDef,
+        PCCOR_SIGNATURE* ppRetStart,
+        PCCOR_SIGNATURE* ppRetEnd)
+    {
+        WRAPPER_NO_CONTRACT;
+        return GetBindingReturnSignatureFromModule(ownerMT->GetModule(), bindingMethodDef, ppRetStart, ppRetEnd);
     }
 
     static bool TypeSigContainsProjection(Module* pModule, SigPointer& sig)
@@ -1098,16 +1416,10 @@ BOOL AssociatedType::CompareTypeProjection(
     SigPointer descSp = sp;
     IfFailThrow(sp.SkipExactlyOne());
 
-    // Resolve receiver using pProjSubst (if receiver is open/canonical, bail to structural comparison).
-    TypeHandle receiver = recvSp.GetTypeHandleThrowing(
-        pProjModule,
-        NULL,
-        ClassLoader::LoadTypes,
-        CLASS_LOAD_APPROXPARENTS,
-        FALSE,
-        pProjSubst);
-
-    if (receiver.IsNull() || receiver.IsGenericVariable() || receiver.IsCanonicalSubtype() || receiver.IsTypeDesc())
+    // Resolve receiver purely in metadata (never loads MethodTables, avoiding re-entrant CRTP cycles during MethodTableBuilder).
+    SigBuilder recvInternalStorage;
+    MetaTypeRef recvMeta;
+    if (!ResolveSigToMetaType(pProjModule, recvSp, pProjSubst, &recvMeta, &recvInternalStorage))
         return FALSE;
 
     // Advance caller's signature pointer past TypeProjection<receiver, descriptor>.
@@ -1122,23 +1434,25 @@ BOOL AssociatedType::CompareTypeProjection(
 
     CorElementType descSub = ELEMENT_TYPE_END;
     IfFailThrow(descSp.GetElemType(&descSub));
-    TypeHandle descDefTH;
+    Module* descModule = nullptr;
+    mdTypeDef descDef = mdTypeDefNil;
     if (descSub == ELEMENT_TYPE_INTERNAL)
     {
+        TypeHandle descDefTH;
         IfFailThrow(descSp.GetPointer((void**)&descDefTH));
+        if (descDefTH.IsNull() || descDefTH.IsTypeDesc())
+            return FALSE;
+        descModule = descDefTH.GetModule();
+        descDef = descDefTH.GetCl();
     }
     else
     {
         mdToken tkDesc = mdTokenNil;
         IfFailThrow(descSp.GetToken(&tkDesc));
-        descDefTH = ClassLoader::LoadTypeDefOrRefThrowing(
-            pProjModule, tkDesc, ClassLoader::ThrowIfNotFound, ClassLoader::PermitUninstDefOrRef, tdNoTypes, CLASS_LOAD_APPROXPARENTS);
+        if (!ResolveTokenToTypeDef(pProjModule, tkDesc, &descModule, &descDef))
+            return FALSE;
     }
-    if (descDefTH.IsNull() || descDefTH.IsTypeDesc())
-        return FALSE;
 
-    Module* descModule = descDefTH.GetModule();
-    mdTypeDef descDef = descDefTH.GetCl();
     mdTypeDef ifaceDef = mdTypeDefNil;
     IfFailThrow(descModule->GetMDImport()->GetNestedClassProps(descDef, &ifaceDef));
     DWORD ifaceArity = CountGenericParams(descModule->GetMDImport(), ifaceDef);
@@ -1151,16 +1465,18 @@ BOOL AssociatedType::CompareTypeProjection(
     DWORD nonSelfIfaceArity = ifaceArity - 1;
     DWORD gatArity = descArgCount - ifaceArity;
 
-    CQuickBytes nonSelfStorage;
-    TypeHandle* nonSelfIfaceArgs = nullptr;
+    CQuickBytes nonSelfStartStorage, nonSelfEndStorage;
+    PCCOR_SIGNATURE* nonSelfArgStarts = nullptr;
+    PCCOR_SIGNATURE* nonSelfArgEnds = nullptr;
     if (nonSelfIfaceArity > 0)
     {
-        nonSelfIfaceArgs = (TypeHandle*)nonSelfStorage.AllocThrows(nonSelfIfaceArity * sizeof(TypeHandle));
+        nonSelfArgStarts = (PCCOR_SIGNATURE*)nonSelfStartStorage.AllocThrows(nonSelfIfaceArity * sizeof(PCCOR_SIGNATURE));
+        nonSelfArgEnds = (PCCOR_SIGNATURE*)nonSelfEndStorage.AllocThrows(nonSelfIfaceArity * sizeof(PCCOR_SIGNATURE));
         for (DWORD i = 0; i < nonSelfIfaceArity; i++)
         {
-            nonSelfIfaceArgs[i] = descSp.GetTypeHandleThrowing(
-                pProjModule, NULL, ClassLoader::LoadTypes, CLASS_LOAD_APPROXPARENTS, FALSE, pProjSubst);
+            nonSelfArgStarts[i] = descSp.GetPtr();
             IfFailThrow(descSp.SkipExactlyOne());
+            nonSelfArgEnds[i] = descSp.GetPtr();
         }
     }
 
@@ -1183,32 +1499,135 @@ BOOL AssociatedType::CompareTypeProjection(
         }
     }
 
-    MethodTable* ownerMT = nullptr;
+    // Search for [AssociatedTypeBinding] purely in metadata:
+    // Phase 1: Walk concrete receiver and its base classes (most-derived wins).
+    // Note: keep Substitution nodes in an owned vector so chained parent pointers stay valid.
+    struct ChainNode
+    {
+        Module* pModule;
+        mdTypeDef typeDef;
+        Substitution subst;
+        bool hasSubst;
+    };
+    NewArrayHolder<ChainNode> chainNodes = new ChainNode[64];
+    DWORD chainCount = 0;
+
+    auto pushNode = [&](const MetaTypeRef& ref) -> const Substitution*
+    {
+        if (chainCount >= 64)
+            return nullptr;
+        chainNodes[chainCount].pModule = ref.pModule;
+        chainNodes[chainCount].typeDef = ref.typeDef;
+        chainNodes[chainCount].subst = ref.subst;
+        chainNodes[chainCount].hasSubst = ref.hasSubst;
+        const Substitution* pRes = ref.hasSubst ? &chainNodes[chainCount].subst : nullptr;
+        chainCount++;
+        return pRes;
+    };
+
+    Module* ownerModule = nullptr;
     mdMethodDef bindingMethodDef = mdMethodDefNil;
-    if (!FindBindingMethod(receiver.AsMethodTable(), descModule, descDef, ifaceArity, nonSelfIfaceArity, nonSelfIfaceArgs, gatArity, CLASS_LOAD_APPROXPARENTS, &ownerMT, &bindingMethodDef))
+    const Substitution* pOwnerSubst = nullptr;
+
+    DWORD recvFlags = 0;
+    IfFailThrow(recvMeta.pModule->GetMDImport()->GetTypeDefProps(recvMeta.typeDef, &recvFlags, NULL));
+    const Substitution* pRecvSubst = pushNode(recvMeta);
+
+    if (!IsTdInterface(recvFlags))
+    {
+        Module* curMod = recvMeta.pModule;
+        mdTypeDef curTd = recvMeta.typeDef;
+        const Substitution* curSubst = pRecvSubst;
+        for (int depth = 0; depth < 32 && curMod != nullptr && !IsObjectOrValueType(curMod, curTd); depth++)
+        {
+            mdMethodDef md = mdMethodDefNil;
+            if (FindBindingOnTypeDefMeta(
+                    curMod, curTd, curSubst,
+                    descModule, descDef, ifaceArity, nonSelfIfaceArity, nonSelfArgStarts, nonSelfArgEnds,
+                    pProjModule, pProjSubst, gatArity, state, &md))
+            {
+                ownerModule = curMod;
+                bindingMethodDef = md;
+                pOwnerSubst = curSubst;
+                break;
+            }
+
+            mdToken tkExtends = mdTokenNil;
+            if (FAILED(curMod->GetMDImport()->GetTypeDefProps(curTd, NULL, &tkExtends)) || IsNilToken(tkExtends))
+                break;
+            MetaTypeRef baseMeta;
+            if (!ResolveTokenOrSpecToMetaType(curMod, tkExtends, curSubst, &baseMeta, &recvInternalStorage))
+                break;
+            curMod = baseMeta.pModule;
+            curTd = baseMeta.typeDef;
+            curSubst = pushNode(baseMeta);
+        }
+    }
+
+    // Phase 2: BFS over implemented interfaces (closest derived interface wins first).
+    if (ownerModule == nullptr)
+    {
+        DWORD bfsStart = 0;
+        // Enqueue interfaces of all nodes currently in chainNodes (receiver + base classes).
+        DWORD initialEnd = chainCount;
+        if (IsTdInterface(recvFlags))
+        {
+            mdMethodDef md = mdMethodDefNil;
+            if (FindBindingOnTypeDefMeta(
+                    recvMeta.pModule, recvMeta.typeDef, pRecvSubst,
+                    descModule, descDef, ifaceArity, nonSelfIfaceArity, nonSelfArgStarts, nonSelfArgEnds,
+                    pProjModule, pProjSubst, gatArity, state, &md))
+            {
+                ownerModule = recvMeta.pModule;
+                bindingMethodDef = md;
+                pOwnerSubst = pRecvSubst;
+            }
+        }
+
+        for (DWORD idx = bfsStart; idx < chainCount && ownerModule == nullptr; idx++)
+        {
+            Module* curMod = chainNodes[idx].pModule;
+            mdTypeDef curTd = chainNodes[idx].typeDef;
+            const Substitution* curSubst = chainNodes[idx].hasSubst ? &chainNodes[idx].subst : nullptr;
+
+            if (idx >= initialEnd)
+            {
+                mdMethodDef md = mdMethodDefNil;
+                if (FindBindingOnTypeDefMeta(
+                        curMod, curTd, curSubst,
+                        descModule, descDef, ifaceArity, nonSelfIfaceArity, nonSelfArgStarts, nonSelfArgEnds,
+                        pProjModule, pProjSubst, gatArity, state, &md))
+                {
+                    ownerModule = curMod;
+                    bindingMethodDef = md;
+                    pOwnerSubst = curSubst;
+                    break;
+                }
+            }
+
+            IMDInternalImport* pImp = curMod->GetMDImport();
+            HENUMInternalHolder hIfaces(pImp);
+            hIfaces.EnumInit(mdtInterfaceImpl, curTd);
+            mdInterfaceImpl ii;
+            while (pImp->EnumNext(&hIfaces, &ii) && chainCount < 64)
+            {
+                mdToken tkIface = mdTokenNil;
+                if (FAILED(pImp->GetTypeOfInterfaceImpl(ii, &tkIface)) || IsNilToken(tkIface))
+                    continue;
+                MetaTypeRef ifaceMeta;
+                if (!ResolveTokenOrSpecToMetaType(curMod, tkIface, curSubst, &ifaceMeta, &recvInternalStorage))
+                    continue;
+                pushNode(ifaceMeta);
+            }
+        }
+    }
+
+    if (ownerModule == nullptr)
         return FALSE;
 
     PCCOR_SIGNATURE pRetStart = nullptr;
     PCCOR_SIGNATURE pRetEnd = nullptr;
-    GetBindingReturnSignature(ownerMT, bindingMethodDef, &pRetStart, &pRetEnd);
-
-    // Build Substitution for ownerMT's class instantiation (if generic).
-    SigBuilder ownerInstBuilder;
-    Substitution ownerSubst;
-    const Substitution* pOwnerSubst = nullptr;
-    if (ownerMT->HasInstantiation())
-    {
-        Instantiation ownerInst = ownerMT->GetInstantiation();
-        for (DWORD i = 0; i < ownerInst.GetNumArgs(); i++)
-        {
-            ownerInstBuilder.AppendElementType(ELEMENT_TYPE_INTERNAL);
-            ownerInstBuilder.AppendPointer(ownerInst[i].AsPtr());
-        }
-        DWORD cbOwnerInst = 0;
-        PCCOR_SIGNATURE pOwnerInstBytes = (PCCOR_SIGNATURE)ownerInstBuilder.GetSignature(&cbOwnerInst);
-        ownerSubst = Substitution(ownerMT->GetModule(), SigPointer(pOwnerInstBytes, cbOwnerInst), nullptr);
-        pOwnerSubst = &ownerSubst;
-    }
+    GetBindingReturnSignatureFromModule(ownerModule, bindingMethodDef, &pRetStart, &pRetEnd);
 
     AssociatedTypeMethodArgSubst methodSubst;
     methodSubst.pModule = pProjModule;
@@ -1227,7 +1646,7 @@ BOOL AssociatedType::CompareTypeProjection(
             pOtherSig,
             pRetEnd,
             pOtherEnd,
-            ownerMT->GetModule(),
+            ownerModule,
             pOtherModule,
             pOwnerSubst,
             pOtherSubst,
@@ -1242,7 +1661,7 @@ BOOL AssociatedType::CompareTypeProjection(
             pOtherEnd,
             pRetEnd,
             pOtherModule,
-            ownerMT->GetModule(),
+            ownerModule,
             pOtherSubst,
             pOwnerSubst,
             &childState);
