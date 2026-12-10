@@ -36,6 +36,9 @@ public class NonSharedGeneric
 
         [MethodImpl(MethodImplOptions.NonSharedGeneric | MethodImplOptions.NoInlining)]
         public static int Increment<U>() => typeof(T) == typeof(U) ? ++s_count : -s_count;
+
+        [MethodImpl(MethodImplOptions.NonSharedGeneric | MethodImplOptions.NoInlining)]
+        public static Type TypeOfOwner() => typeof(T);
     }
 
     [Fact]
@@ -58,5 +61,7 @@ public class NonSharedGeneric
         Assert.Equal(1, Counter<object>.Increment<object>());
         Assert.Equal(2, Counter<string>.Increment<string>());
         Assert.Equal(-2, Counter<string>.Increment<object>());
+        Assert.Equal(typeof(string), Counter<string>.TypeOfOwner());
+        Assert.Equal(typeof(object), Counter<object>.TypeOfOwner());
     }
 }

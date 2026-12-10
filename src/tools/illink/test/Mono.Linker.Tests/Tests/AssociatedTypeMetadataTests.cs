@@ -3,9 +3,10 @@
 
 using System;
 using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
-using Mono.Collections.Generic;
 using Xunit;
 
 namespace Mono.Linker.Tests
@@ -13,9 +14,10 @@ namespace Mono.Linker.Tests
     public class AssociatedTypeMetadataTests
     {
         [Fact]
-        public void TypeRulesAndAssociatedMethodTokensAreRemappedAfterRemovingTypes()
+        public void StandardEcma335GatMetadataRoundTripsThroughStockCecil()
         {
-            using var module = ModuleDefinition.CreateModule("AssociatedTypeRules", ModuleKind.Dll);
+            using var module = ModuleDefinition.CreateModule("StandardGatCecilRoundTrip", ModuleKind.Dll);
+
             var decoy = new TypeDefinition("Test", "Decoy", TypeAttributes.Public, module.TypeSystem.Object);
             module.Types.Add(decoy);
             var unused = new MethodDefinition("Unused", MethodAttributes.Public | MethodAttributes.Static, module.TypeSystem.Void);
@@ -24,37 +26,57 @@ namespace Mono.Linker.Tests
 
             var result = new TypeDefinition("Test", "Result", TypeAttributes.Public, module.TypeSystem.Object);
             module.Types.Add(result);
-            var family = new TypeDefinition("Test", "IFamily", TypeAttributes.Public | TypeAttributes.Interface | TypeAttributes.Abstract);
-            module.Types.Add(family);
-            var declaration = new MethodDefinition("<AssociatedType>0_Item",
-                MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.Virtual | MethodAttributes.NewSlot | MethodAttributes.SpecialName,
-                module.TypeSystem.Void);
-            declaration.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
-            family.Methods.Add(declaration);
-            var binding = new TypeRule(declaration, 1, 0, null, result);
-            binding.CustomAttributes.Add(new CustomAttribute(module.ImportReference(typeof(ObsoleteAttribute).GetConstructor(Type.EmptyTypes)!)));
-            declaration.TypeRules.Add(binding);
 
-            var projection = new AssociatedProjectionType(new AssociatedSelfType(module), declaration, new Collection<TypeReference>());
-            var read = new MethodDefinition("Read", MethodAttributes.Public | MethodAttributes.Virtual | MethodAttributes.Abstract, projection);
+            var exactAttrCtor = module.ImportReference(typeof(ExactGenericParameterAttribute).GetConstructor(Type.EmptyTypes)!);
+            var bindingAttrCtor = module.ImportReference(typeof(AssociatedTypeBindingAttribute).GetConstructor(Type.EmptyTypes)!);
+            var projTypeRef = module.ImportReference(typeof(TypeProjection<,>));
+
+            var family = new TypeDefinition("Test", "IFamily`1", TypeAttributes.Public | TypeAttributes.Interface | TypeAttributes.Abstract);
+            var selfParam = new GenericParameter("<Self>", family);
+            selfParam.CustomAttributes.Add(new CustomAttribute(exactAttrCtor));
+            family.GenericParameters.Add(selfParam);
+            module.Types.Add(family);
+
+            var desc = new TypeDefinition("", "<Assoc>0_Item", TypeAttributes.NestedPublic | TypeAttributes.Abstract | TypeAttributes.Class, module.TypeSystem.Object);
+            desc.GenericParameters.Add(new GenericParameter("<Self>", desc));
+            family.NestedTypes.Add(desc);
+
+            var descInst = new GenericInstanceType(desc);
+            descInst.GenericArguments.Add(selfParam);
+            var projInst = new GenericInstanceType(projTypeRef);
+            projInst.GenericArguments.Add(selfParam);
+            projInst.GenericArguments.Add(descInst);
+
+            var read = new MethodDefinition("Read", MethodAttributes.Public | MethodAttributes.Virtual | MethodAttributes.Abstract | MethodAttributes.NewSlot, projInst);
             family.Methods.Add(read);
+
+            var binding = new MethodDefinition("<AssociatedType>0_Item",
+                MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.SpecialName | MethodAttributes.HideBySig,
+                result);
+            binding.Parameters.Add(new ParameterDefinition("_", ParameterAttributes.None, descInst));
+            binding.CustomAttributes.Add(new CustomAttribute(bindingAttrCtor));
+            binding.Body.Instructions.Add(Instruction.Create(OpCodes.Ldnull));
+            binding.Body.Instructions.Add(Instruction.Create(OpCodes.Throw));
+            family.Methods.Add(binding);
 
             using var originalBytes = new MemoryStream();
             using var imported = RoundTrip(module, originalBytes);
-            var originalToken = imported.GetType("Test.IFamily").Methods[0].MetadataToken;
             imported.Types.Remove(imported.GetType("Test.Decoy"));
 
             using var trimmedBytes = new MemoryStream();
             using var trimmed = RoundTrip(imported, trimmedBytes);
-            var methods = trimmed.GetType("Test.IFamily").Methods;
-            var rewrittenBinding = Assert.Single(methods[0].TypeRules);
-            Assert.Equal(trimmed.GetType("Test.Result").MetadataToken, rewrittenBinding.Right.MetadataToken);
-            Assert.Equal("ObsoleteAttribute", Assert.Single(rewrittenBinding.CustomAttributes).AttributeType.Name);
+            var trimmedFamily = trimmed.GetType("Test.IFamily`1");
+            Assert.NotNull(trimmedFamily);
+            Assert.Equal("<Self>", Assert.Single(trimmedFamily.GenericParameters).Name);
+            Assert.Equal("<Assoc>0_Item", Assert.Single(trimmedFamily.NestedTypes).Name);
 
-            var rewrittenProjection = Assert.IsType<AssociatedProjectionType>(methods[1].ReturnType);
-            Assert.IsType<AssociatedSelfType>(rewrittenProjection.Receiver);
-            Assert.NotEqual(originalToken, methods[0].MetadataToken);
-            Assert.Equal(methods[0].MetadataToken, rewrittenProjection.Declaration.MetadataToken);
+            var trimmedRead = trimmedFamily.Methods.Single(m => m.Name == "Read");
+            var trimmedProj = Assert.IsType<GenericInstanceType>(trimmedRead.ReturnType);
+            Assert.Equal("TypeProjection`2", trimmedProj.ElementType.Name);
+
+            var trimmedBinding = trimmedFamily.Methods.Single(m => m.Name == "<AssociatedType>0_Item");
+            Assert.Equal("Result", trimmedBinding.ReturnType.Name);
+            Assert.Contains(trimmedBinding.CustomAttributes, a => a.AttributeType.Name == nameof(AssociatedTypeBindingAttribute));
         }
 
         static ModuleDefinition RoundTrip(ModuleDefinition module, MemoryStream bytes)
