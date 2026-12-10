@@ -314,8 +314,14 @@ namespace ILCompiler.DependencyAnalysis.ReadyToRun
             {
                 TypeSpecification typeSpec = token.MetadataReader.GetTypeSpecification((TypeSpecificationHandle)token.Handle);
                 TokenResolverProvider rentedProvider = TokenResolverProvider.Rent(this, token.Module);
-                typeSpec.DecodeSignature(rentedProvider, this);
-                TokenResolverProvider.ReturnRental(rentedProvider);
+                try
+                {
+                    typeSpec.DecodeSignature(rentedProvider, this);
+                }
+                finally
+                {
+                    TokenResolverProvider.ReturnRental(rentedProvider);
+                }
                 specialTypeFound = true;
             }
 
@@ -368,7 +374,7 @@ namespace ILCompiler.DependencyAnalysis.ReadyToRun
             public static DummyTypeInfo Instance = new DummyTypeInfo();
         }
 
-        private class TokenResolverProvider : ISignatureTypeProvider<DummyTypeInfo, ModuleTokenResolver>
+        private class TokenResolverProvider : IAssociatedTypeProvider<DummyTypeInfo, ModuleTokenResolver>
         {
             ModuleTokenResolver _resolver;
 
@@ -430,6 +436,16 @@ namespace ILCompiler.DependencyAnalysis.ReadyToRun
 
             public DummyTypeInfo GetGenericTypeParameter(ModuleTokenResolver genericContext, int index)
             {
+                return DummyTypeInfo.Instance;
+            }
+
+            public DummyTypeInfo GetSelfType(ModuleTokenResolver genericContext) => DummyTypeInfo.Instance;
+
+            public DummyTypeInfo GetProjectionType(MetadataReader reader, ModuleTokenResolver genericContext, DummyTypeInfo receiver,
+                EntityHandle member, ImmutableArray<DummyTypeInfo> arguments)
+            {
+                // The receiver and arguments have already been traversed. The
+                // imported type comes from the reduced binding, never this token.
                 return DummyTypeInfo.Instance;
             }
 

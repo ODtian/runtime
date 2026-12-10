@@ -139,8 +139,13 @@ namespace Internal.Runtime.TypeLoader
         internal class MethodDescBasedGenericMethodLookup : GenericMethodLookupData
         {
             protected InstantiatedMethod _methodToLookup;
+            private readonly RuntimeTypeHandle _implementingType;
 
-            internal MethodDescBasedGenericMethodLookup(InstantiatedMethod methodToLookup) { _methodToLookup = methodToLookup; }
+            internal MethodDescBasedGenericMethodLookup(InstantiatedMethod methodToLookup, RuntimeTypeHandle implementingType = default)
+            {
+                _methodToLookup = methodToLookup;
+                _implementingType = implementingType;
+            }
 
             internal override int LookupHashCode() { return _methodToLookup.GetHashCode(); }
 
@@ -174,7 +179,13 @@ namespace Internal.Runtime.TypeLoader
                     return false;
 
                 RuntimeTypeHandle[] parsedArgsHandles = GetTypeSequence(ref externalReferencesLookup, ref entryParser);
-                if (parsedArgsHandles.Length != _methodToLookup.Instantiation.Length)
+                int argumentCount = _methodToLookup.Instantiation.Length;
+                if (_implementingType.Equals(default(RuntimeTypeHandle)))
+                {
+                    if (parsedArgsHandles.Length != argumentCount)
+                        return false;
+                }
+                else if (parsedArgsHandles.Length != argumentCount + 1 || !parsedArgsHandles[argumentCount].Equals(_implementingType))
                     return false;
 
                 for (int i = 0; i < _methodToLookup.Instantiation.Length; i++)
@@ -254,14 +265,14 @@ namespace Internal.Runtime.TypeLoader
         }
 
 
-        public bool TryLookupExactMethodPointer(InstantiatedMethod method, out IntPtr result)
+        public bool TryLookupExactMethodPointer(InstantiatedMethod method, out IntPtr result, RuntimeTypeHandle implementingType = default)
         {
             int lookupHashcode = method.OwningType.GetHashCode();
 
             NativeHashtable hashtable;
             ExternalReferencesTable externalReferencesLookup;
 
-            MethodDescBasedGenericMethodLookup lookupData = new MethodDescBasedGenericMethodLookup(method);
+            MethodDescBasedGenericMethodLookup lookupData = new MethodDescBasedGenericMethodLookup(method, implementingType);
 
             foreach (NativeFormatModuleInfo module in ModuleList.EnumerateModules())
             {

@@ -722,6 +722,9 @@ ULONG MDInternalRW::GetCountWithTokenKind(     // return hresult
     case mdtGenericParamConstraint:
         ulCount = m_pStgdb->m_MiniMd.getCountGenericParamConstraints();
         break;
+    case mdtTypeRule:
+        ulCount = m_pStgdb->m_MiniMd.getCountTypeRules();
+        break;
     case mdtMethodSpec:
         ulCount = m_pStgdb->m_MiniMd.getCountMethodSpecs();
         break;
@@ -1133,6 +1136,11 @@ HRESULT MDInternalRW::EnumInit(     // return S_FALSE if record not found
                     TokenFromRid(m_pStgdb->m_MiniMd.GetGenericParamConstraintRid(index), mdtGenericParamConstraint) ) );
             }
         }
+        break;
+
+    case mdtTypeRule:
+        IfFailGo(m_pStgdb->m_MiniMd.getTypeRulesForParent(tkParent, &ulEnd, &ulStart));
+        HENUMInternal::InitSimpleEnum(mdtTypeRule, ulStart, ulEnd, phEnum);
         break;
 
     case mdtProperty:
@@ -3351,6 +3359,13 @@ HRESULT MDInternalRW::GetGenericParamConstraintProps(      // S_OK or error.
 ErrExit:
     return hr;
 } // MDInternalRW::GetGenericParamConstraintProps
+
+HRESULT MDInternalRW::GetTypeRuleProps(mdTypeRule token, MDTypeRule *rule)
+{
+    HRESULT hr;
+    LOCKREADIFFAILRET();
+    return m_pStgdb->m_MiniMd.getTypeRuleProps(token, rule);
+}
 
 //*****************************************************************************
 // Find methoddef of a particular associate with a property or an event

@@ -42,6 +42,25 @@ namespace Mono.Linker
             var aMetadataType = a.MetadataType;
             var bMetadataType = b.MetadataType;
 
+            if (a is AssociatedSelfType || b is AssociatedSelfType)
+                return aMetadataType == bMetadataType;
+
+            if (a is AssociatedProjectionType || b is AssociatedProjectionType)
+            {
+                if (a is not AssociatedProjectionType left || b is not AssociatedProjectionType right ||
+                    !AreEqual(left.Receiver, right.Receiver, resolver, comparisonMode) ||
+                    !MethodReferenceComparer.AreEqual(left.Declaration, right.Declaration, resolver) ||
+                    left.Arguments.Count != right.Arguments.Count)
+                {
+                    return false;
+                }
+
+                for (int i = 0; i < left.Arguments.Count; i++)
+                    if (!AreEqual(left.Arguments[i], right.Arguments[i], resolver, comparisonMode))
+                        return false;
+                return true;
+            }
+
             if (aMetadataType == MetadataType.GenericInstance || bMetadataType == MetadataType.GenericInstance)
             {
                 if (aMetadataType != bMetadataType)
@@ -255,6 +274,17 @@ namespace Mono.Linker
             const int functionPointerMultiplier = 61;
 
             var metadataType = obj.MetadataType;
+            if (obj is AssociatedSelfType)
+                return (int)metadataType;
+            if (obj is AssociatedProjectionType projection)
+            {
+                HashCode hash = default;
+                hash.Add(GetHashCodeFor(projection.Receiver));
+                hash.Add(MethodReferenceComparer.GetHashCodeFor(projection.Declaration));
+                foreach (var argument in projection.Arguments)
+                    hash.Add(GetHashCodeFor(argument));
+                return hash.ToHashCode();
+            }
 
             if (metadataType == MetadataType.GenericInstance)
             {

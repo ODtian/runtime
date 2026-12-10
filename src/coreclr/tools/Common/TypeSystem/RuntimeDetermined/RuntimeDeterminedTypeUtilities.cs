@@ -7,7 +7,8 @@ namespace Internal.TypeSystem
 {
     internal static class RuntimeDeterminedTypeUtilities
     {
-        public static Instantiation ConvertInstantiationToSharedRuntimeForm(Instantiation instantiation, Instantiation openInstantiation, out bool changed)
+        public static Instantiation ConvertInstantiationToSharedRuntimeForm(
+            Instantiation instantiation, Instantiation openInstantiation, bool[] evidenceSlots, int offset, out bool changed)
         {
             Debug.Assert(instantiation.Length == openInstantiation.Length);
 
@@ -29,7 +30,7 @@ namespace Internal.TypeSystem
 
                     Debug.Assert(openInstantiation[instantiationIndex] is GenericParameterDesc);
 
-                    if ((typeToConvert != canonForm) || typeToConvert.IsCanonicalType)
+                    if (!evidenceSlots[offset + instantiationIndex] && (typeToConvert != canonForm || typeToConvert.IsCanonicalType))
                     {
                         Debug.Assert(canonForm is DefType);
                         if (sharedInstantiation == null)

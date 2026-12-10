@@ -26,19 +26,23 @@ namespace Internal.TypeSystem
         }
 
         /// <summary>
-        /// Converts the type to the shared runtime determined form where the types this type is instantiatied
-        /// over become bound to the generic parameters of this type.
+        /// Converts the type to the shared runtime determined form, binding shared arguments
+        /// to the generic parameters of this type and preserving exact evidence arguments.
         /// </summary>
         public DefType ConvertToSharedRuntimeDeterminedForm()
+            => ConvertToSharedRuntimeDeterminedForm(evidenceSlots: null);
+
+        internal DefType ConvertToSharedRuntimeDeterminedForm(bool[] evidenceSlots)
         {
             Instantiation instantiation = Instantiation;
             if (instantiation.Length > 0)
             {
                 MetadataType typeDefinition = (MetadataType)GetTypeDefinition();
+                evidenceSlots ??= TypeSystemConstraintsHelpers.GetEvidenceSlots(typeDefinition);
 
                 bool changed;
                 Instantiation sharedInstantiation = RuntimeDeterminedTypeUtilities.ConvertInstantiationToSharedRuntimeForm(
-                    instantiation, typeDefinition.Instantiation, out changed);
+                    instantiation, typeDefinition.Instantiation, evidenceSlots, 0, out changed);
                 if (changed)
                 {
                     return Context.GetInstantiatedType(typeDefinition, sharedInstantiation);

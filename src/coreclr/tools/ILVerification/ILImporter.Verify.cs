@@ -1550,12 +1550,15 @@ namespace Internal.IL
         {
             FatalCheck(opcode != ILOpcode.calli, VerifierError.Unverifiable);
 
+            MethodDesc method = ResolveMethodToken(token);
+            MethodSignature sig = method.Signature;
+            bool staticVirtual = sig.IsStatic && method.IsVirtual && method.OwningType.IsInterface;
             TypeDesc constrained = null;
             bool tailCall = false;
 
             if (opcode != ILOpcode.newobj)
             {
-                if (HasPendingPrefix(Prefix.Constrained) && opcode == ILOpcode.callvirt)
+                if (HasPendingPrefix(Prefix.Constrained) && (opcode == ILOpcode.callvirt || staticVirtual))
                 {
                     ClearPendingPrefix(Prefix.Constrained);
                     constrained = _constrained;
@@ -1572,21 +1575,19 @@ namespace Internal.IL
             // if (sig.isVarArg())
             //      eeGetCallSiteSig(memberRef, getCurrentModuleHandle(), getCurrentContext(), &sig, false);
 
-            MethodDesc method = ResolveMethodToken(token);
-
-            MethodSignature sig = method.Signature;
-
             TypeDesc methodType = sig.IsStatic ? null : method.OwningType;
+            var constraintContext = new InstantiationContext(_method);
 
             if (opcode == ILOpcode.callvirt)
             {
                 Check(methodType != null, VerifierError.CallVirtOnStatic);
                 Check(!methodType.IsValueType, VerifierError.CallVirtOnValueType);
             }
-            else if (opcode != ILOpcode.newobj)
+            else if (opcode == ILOpcode.call)
             {
-                EcmaMethod ecmaMethod = method.GetTypicalMethodDefinition() as EcmaMethod;
-                if (ecmaMethod != null)
+                if (constrained != null && staticVirtual)
+                    Check(constrained.CanCastTo(method.OwningType), VerifierError.CallAbstract);
+                else if (method.GetTypicalMethodDefinition() is EcmaMethod ecmaMethod)
                     Check(!ecmaMethod.IsAbstract, VerifierError.CallAbstract);
             }
 
@@ -1616,7 +1617,7 @@ namespace Internal.IL
                 for (int i = sig.Length - 1; i >= 0; i--)
                 {
                     var actual = Pop(allowUninitThis: true);
-                    var declared = StackValue.CreateFromType(sig[i]);
+                    var declared = StackValue.CreateFromType(ResolveCallType(sig[i]));
 
                     CheckIsAssignable(actual, declared);
 
@@ -1731,14 +1732,14 @@ namespace Internal.IL
             }
 
             // Check any constraints on the callee's class and type parameters
-            if (!method.OwningType.CheckConstraints())
+            if (!method.OwningType.CheckConstraints(constraintContext))
                 VerificationError(VerifierError.UnsatisfiedMethodParentInst, method.OwningType);
-            else if (!method.CheckConstraints())
+            else if (!method.CheckConstraints(constraintContext))
                 VerificationError(VerifierError.UnsatisfiedMethodInst, method);
 
             Check(_method.OwningType.CanAccess(method, instance), VerifierError.MethodAccess);
 
-            TypeDesc returnType = sig.ReturnType;
+            TypeDesc returnType = ResolveCallType(sig.ReturnType);
 
             // special checks for tailcalls
             if (tailCall)
@@ -1796,6 +1797,18 @@ namespace Internal.IL
 
                 Push(returnValue);
             }
+
+            TypeDesc ResolveCallType(TypeDesc type)
+            {
+                if (type is AssociatedSignatureType projection)
+                {
+                    TypeDesc resolved = constrained != null ? projection.BindSelf(constrained) : projection;
+                    return TypeSystemConstraintsHelpers.ApplyTypeRuleEqualities(resolved, constraintContext);
+                }
+                if (type is ByRefType byRef && byRef.ParameterType is AssociatedSignatureType)
+                    return ResolveCallType(byRef.ParameterType).MakeByRefType();
+                return type;
+            }
         }
 
         void ImportCalli(int token)
@@ -1847,9 +1860,10 @@ namespace Internal.IL
             }
 
             // Check any constraints on the callee's class and type parameters
-            if (!method.OwningType.CheckConstraints())
+            var constraintContext = new InstantiationContext(_method);
+            if (!method.OwningType.CheckConstraints(constraintContext))
                 VerificationError(VerifierError.UnsatisfiedMethodParentInst, method.OwningType);
-            else if (!method.CheckConstraints())
+            else if (!method.CheckConstraints(constraintContext))
                 VerificationError(VerifierError.UnsatisfiedMethodInst, method);
 
             Check(_method.OwningType.CanAccess(method, instance), VerifierError.MethodAccess);

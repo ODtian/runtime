@@ -6,6 +6,7 @@
 //
 
 #include "common.h"
+#include "genericprecision.h"
 #include "method.hpp"
 #include "field.h"
 #include "eeconfig.h"
@@ -152,6 +153,67 @@ static MethodDesc* CreateMethodDesc(LoaderAllocator *pAllocator,
 #endif // _DEBUG
 
     return pMD;
+}
+
+MethodDesc *InstantiatedMethodDesc::BindInterfaceBody(MethodDesc *body, MethodTable *owner, MethodTable *witness,
+                                                     MethodTable *requested, Instantiation args)
+{
+    STANDARD_VM_CONTRACT;
+    _ASSERTE(owner && owner->IsInterface() && witness != nullptr);
+
+    // Choose an allocator that can hold all dimensions of the dispatch identity.
+    CQuickBytes storage;
+    DWORD count = args.GetNumArgs() + 3;
+    TypeHandle *dependencies = static_cast<TypeHandle *>(storage.AllocThrows(count * sizeof(TypeHandle)));
+    dependencies[0] = TypeHandle(witness);
+    dependencies[1] = TypeHandle(requested);
+    dependencies[2] = TypeHandle(owner);
+    for (DWORD i = 0; i < args.GetNumArgs(); i++)
+        dependencies[3 + i] = args[i];
+    Module *loader = ClassLoader::ComputeLoaderModuleForFunctionPointer(dependencies, count);
+    LoaderAllocator *allocator = loader->GetLoaderAllocator();
+    allocator->EnsureInstantiation(body->GetModule(), Instantiation(dependencies, count));
+
+    CrstHolder lock(&loader->m_InstMethodHashTableCrst);
+    for (auto binding = loader->m_boundInterfaceMethods; binding; binding = binding->next)
+    {
+        MethodDesc *entry = binding->entry;
+        if (binding->witness != witness || binding->requested != requested ||
+            entry->GetMethodTable() != owner || entry->GetMemberDef() != body->GetMemberDef())
+            continue;
+        Instantiation existing = entry->GetMethodInstantiation();
+        if (existing.GetNumArgs() != args.GetNumArgs())
+            continue;
+        DWORD i = 0;
+        while (i < args.GetNumArgs() && existing[i] == args[i])
+            i++;
+        if (i == args.GetNumArgs())
+            return entry;
+    }
+
+    AllocMemTracker tracker;
+    auto binding = static_cast<BoundInterfaceMethodContext *>(static_cast<void *>(
+        tracker.Track(allocator->GetHighFrequencyHeap()->AllocMem(S_SIZE_T(sizeof(BoundInterfaceMethodContext))))));
+    auto entry = static_cast<InstantiatedMethodDesc *>(CreateMethodDesc(allocator, loader, owner, body, mcInstantiated, TRUE, &tracker));
+    TypeHandle *inst = nullptr;
+    if (!args.IsEmpty())
+    {
+        inst = static_cast<TypeHandle *>(static_cast<void *>(
+            tracker.Track(allocator->GetHighFrequencyHeap()->AllocMem(S_SIZE_T(args.GetNumArgs()) * S_SIZE_T(sizeof(TypeHandle))))));
+        for (DWORD i = 0; i < args.GetNumArgs(); i++)
+            inst[i] = args[i];
+    }
+    entry->SetupUnsharedMethodInstantiation(args.GetNumArgs(), inst);
+    binding->witness = witness;
+    binding->requested = requested;
+    binding->entry = entry;
+    entry->m_wFlags2 |= BoundInterfaceBody;
+    entry->m_boundInterfaceContext = binding;
+    entry->SetTemporaryEntryPoint(&tracker);
+    binding->next = loader->m_boundInterfaceMethods;
+    loader->m_boundInterfaceMethods = binding;
+    tracker.SuppressRelease();
+    return entry;
 }
 
 #endif // !DACCESS_COMPILE
@@ -389,6 +451,13 @@ static BOOL SatisfiesMethodConstraintsForInstantiation(MethodDesc *pGenericMetho
             return FALSE;
         }
     }
+    if (!thParent.ContainsGenericVariables() && !MethodTable::ComputeContainsGenericVariables(methodInst) &&
+        !GenericPrecision::SatisfiesRules(pGenericMethodDef->GetModule(), pGenericMethodDef->GetMemberDef(), &typeContext))
+    {
+        if (fThrowIfNotSatisfied)
+            COMPlusThrow(kVerificationException);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -424,8 +493,7 @@ InstantiatedMethodDesc::NewInstantiatedMethodDesc(MethodTable *pExactMT,
     if (getWrappedCode)
     {
         _ASSERTE(pWrappedMD == NULL);
-        _ASSERTE(pExactMT->IsCanonicalMethodTable());
-        _ASSERTE(pCanonMT == pExactMT);
+        _ASSERTE(pExactMT->IsCanonicalMethodTable() || GenericPrecision::Lookup(pExactMT->GetModule(), pGenericMDescInRepMT->GetMemberDef()) != nullptr);
         _ASSERTE(pExactMT->IsSharedByGenericInstantiations() || ClassLoader::IsSharableInstantiation(methodInst));
 
     }
@@ -803,6 +871,15 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
     CONTRACTL_END;
 
     // Quick exit for the common cases where the result is the same as the primary MD we are given
+#ifndef DACCESS_COMPILE
+    if (auto binding = pDefMD->GetBoundInterfaceContext())
+    {
+        if (methodInst.IsEmpty() || methodInst.GetRawArgs() == pDefMD->GetMethodInstantiation().GetRawArgs())
+            return pDefMD;
+        return allowCreate ? InstantiatedMethodDesc::BindInterfaceBody(pDefMD, pDefMD->GetMethodTable(),
+            binding->witness, binding->requested, methodInst) : nullptr;
+    }
+#endif
     if (!pDefMD->HasClassOrMethodInstantiation() &&
         methodInst.IsEmpty() &&
         !forceBoxedEntryPoint &&
@@ -858,12 +935,51 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
         pMDescInCanonMT->CheckRestore(level);
     }
 
+#ifndef DACCESS_COMPILE
+    // A shared entry can be requested directly, without creating an exact
+    // instantiating stub. Check rules while the caller's arguments are intact.
+    if (allowCreate && !pDefMD->IsNoMetadata() &&
+        pDefMD->GetMDImport()->GetCountWithTokenKind(mdtTypeRule) != 0 &&
+        !pExactMT->ContainsGenericVariables() &&
+        !TypeHandle::IsCanonicalSubtypeInstantiation(pExactMT->GetInstantiation()) &&
+        !MethodTable::ComputeContainsGenericVariables(methodInst) &&
+        !TypeHandle::IsCanonicalSubtypeInstantiation(methodInst))
+    {
+        SigTypeContext context(pDefMD, TypeHandle(pExactMT), methodInst);
+        if (!GenericPrecision::SatisfiesRules(pDefMD->GetModule(), pDefMD->GetMemberDef(), &context))
+            COMPlusThrow(kVerificationException);
+    }
+#endif
+
+    GenericPrecision *precision = nullptr;
+    bool specificOwner = false;
+    if (!pDefMD->IsNoMetadata() && !IsNilToken(pDefMD->GetMemberDef()) &&
+        (pExactMT->HasInstantiation() || !methodInst.IsEmpty()))
+    {
+        precision = GenericPrecision::Lookup(pDefMD->GetModule(), pDefMD->GetMemberDef());
+#ifndef DACCESS_COMPILE
+        if (precision == nullptr)
+        {
+            if (!allowCreate)
+                return nullptr;
+            precision = GenericPrecision::Ensure(pDefMD->GetModule(), pDefMD->GetMemberDef());
+        }
+#endif
+        if (precision && !pExactMT->IsCanonicalMethodTable())
+        {
+            auto inst = pExactMT->GetInstantiation();
+            for (DWORD i = 0; i < inst.GetNumArgs(); i++)
+                if (precision->IsExact(i) && inst[i] != ClassLoader::CanonicalizeGenericArg(inst[i]))
+                    specificOwner = true;
+        }
+    }
+
     // This case covers nearly all "normal" (i.e. non-associate) MethodDescs.  Just return
     // the MethodDesc in the canonical method table.
     //
     // Also, it will be taken for methods which acquire their type context from the "this" parameter
     // - we don't need instantiating stubs for these.
-    if (    methodInst.IsEmpty()
+    if (!specificOwner && methodInst.IsEmpty()
         && (allowInstParam || !pMDescInCanonMT->RequiresInstArg())
         && (forceBoxedEntryPoint == pMDescInCanonMT->IsUnboxingStub())
         && (!forceRemotableMethod || !pMDescInCanonMT->IsInterface() || !pMDescInCanonMT->GetMethodTable()->IsSharedByGenericInstantiations())
@@ -1131,14 +1247,15 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
         }
 
         // Are either the generic type arguments or the generic method arguments shared?
-        BOOL sharedInst =
-            pExactMT->GetCanonicalMethodTable()->IsSharedByGenericInstantiations()
-            || ClassLoader::IsSharableInstantiation(methodInst);
+        auto codeOwner = specificOwner ? pExactMT : pExactMT->GetCanonicalMethodTable();
+        BOOL sharedInst = codeOwner->IsSharedByGenericInstantiations() ||
+            ClassLoader::IsSharableInstantiation(methodInst, precision, precision ? precision->classSlots : 0);
 
         // An exact instantiation owns its code but also provides a dictionary for calls from shared code.
         const bool specialize = sharedInst && !methodInst.IsEmpty() &&
             !pExactMT->IsSharedByGenericInstantiations() &&
-            pMDescInCanonMT->IsIL() && !pMDescInCanonMT->IsNoMetadata() && !pMDescInCanonMT->IsAbstract() &&
+            pMDescInCanonMT->IsIL() && !pMDescInCanonMT->IsNoMetadata() && !pMDescInCanonMT->IsVirtual() &&
+            !pMDescInCanonMT->IsAbstract() &&
             IsMiNonSharedGeneric(pMDescInCanonMT->GetImplAttrs()) &&
             !pExactMT->ContainsGenericVariables() && !TypeHandle::IsCanonicalSubtypeInstantiation(methodInst) &&
             !MethodTable::ComputeContainsGenericVariables(methodInst);
@@ -1172,7 +1289,7 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
 
             for (DWORD i = 0; i < methodInst.GetNumArgs(); i++)
             {
-                repInst[i] = ClassLoader::CanonicalizeGenericArg(methodInst[i]);
+                repInst[i] = precision && precision->IsExact(precision->classSlots + i) ? methodInst[i] : ClassLoader::CanonicalizeGenericArg(methodInst[i]);
             }
         }
 
@@ -1183,7 +1300,7 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
         {
             // Get the underlying shared code using the canonical instantiations
             pInstMD =
-                InstantiatedMethodDesc::FindLoadedInstantiatedMethodDesc(pExactMT->GetCanonicalMethodTable(),
+                InstantiatedMethodDesc::FindLoadedInstantiatedMethodDesc(codeOwner,
                                                                          methodDef,
                                                                          Instantiation(repInst, methodInst.GetNumArgs()),
                                                                          TRUE,
@@ -1198,7 +1315,7 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
                 }
 
 #ifndef DACCESS_COMPILE
-                pInstMD = InstantiatedMethodDesc::NewInstantiatedMethodDesc(pExactMT->GetCanonicalMethodTable(),
+                pInstMD = InstantiatedMethodDesc::NewInstantiatedMethodDesc(codeOwner,
                                                                             pMDescInCanonMT,
                                                                             NULL,
                                                                             Instantiation(repInst, methodInst.GetNumArgs()),
@@ -1228,7 +1345,7 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
                 // This always returns the shared code.  Repeat the original call except with
                 // approximate params and allowInstParam=true
                 MethodDesc* pWrappedMD = FindOrCreateAssociatedMethodDesc(pDefMD,
-                                                                          pExactMT->GetCanonicalMethodTable(),
+                                                                          codeOwner,
                                                                           FALSE,
                                                                           Instantiation(repInst, methodInst.GetNumArgs()),
                                                                           /* allowInstParam */ TRUE,

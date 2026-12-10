@@ -957,16 +957,26 @@ namespace ILCompiler.DependencyAnalysis
 
         private NodeCache<TypeDesc, SealedVTableNode> _sealedVtableNodes;
 
+        internal static TypeDesc GetInterfaceDispatchType(TypeDesc type)
+        {
+            // The ordinary virtual table can still share canonical code. An interface
+            // default body using SELF needs the actual type's sealed dispatch entries.
+            foreach (TypeDesc interfaceType in type.RuntimeInterfaces)
+                if (interfaceType.HasAssociatedTypes())
+                    return type;
+            return type.ConvertToCanonForm(CanonicalFormKind.Specific);
+        }
+
         internal SealedVTableNode SealedVTable(TypeDesc type)
         {
-            return _sealedVtableNodes.GetOrAdd(type);
+            return _sealedVtableNodes.GetOrAdd(GetInterfaceDispatchType(type));
         }
 
         private NodeCache<TypeDesc, InterfaceDispatchMapNode> _interfaceDispatchMaps;
 
         internal InterfaceDispatchMapNode InterfaceDispatchMap(TypeDesc type)
         {
-            return _interfaceDispatchMaps.GetOrAdd(type);
+            return _interfaceDispatchMaps.GetOrAdd(GetInterfaceDispatchType(type));
         }
 
         private NodeCache<Instantiation, GenericCompositionNode> _genericCompositions;

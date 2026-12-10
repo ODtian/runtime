@@ -213,6 +213,9 @@ STDMETHODIMP RegMeta::GetCustomAttributeProps(
 
     IfFailGo(pMiniMd->GetCustomAttributeRecord(RidFromToken(cv), &pCustomAttributeRec));
 
+    if (IsNilToken(pMiniMd->getParentOfCustomAttribute(pCustomAttributeRec)))
+        IfFailGo(CLDB_E_FILE_CORRUPT);
+
     if (ptkObj)
         *ptkObj = pMiniMd->getParentOfCustomAttribute(pCustomAttributeRec);
 

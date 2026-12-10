@@ -128,6 +128,12 @@ namespace Internal.IL
                 if (owningType.Namespace == "System.Runtime.CompilerServices"u8)
                     return RuntimeHelpersIntrinsics.EmitIL(method);
             }
+            else if (owningType.Name == "ScopedExtensionDispatch"u8 && owningType.Namespace == "System.Runtime.CompilerServices"u8)
+            {
+                if (RuntimeHelpersIntrinsics.GetScopedExtensionFactoryBody(method) is MethodDesc target &&
+                    target.GetTypicalMethodDefinition() is EcmaMethod body)
+                    return new InstantiatedMethodIL(method, EcmaMethodIL.Create(body));
+            }
             else if (owningType.Name == "Comparer`1"u8)
             {
                 if (method.Name == "Create"u8 && owningType.Namespace == "System.Collections.Generic"u8)

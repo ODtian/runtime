@@ -44,7 +44,7 @@ namespace ILCompiler.DependencyAnalysis
 
         public override IEnumerable<DependencyListEntry> GetStaticDependencies(NodeFactory factory)
         {
-            if (!_method.IsAbstract)
+            if (!_method.IsAbstract && !(_method.OwningType.HasAssociatedTypes() && !_method.Signature.IsStatic))
             {
                 DependencyNodeCore<NodeFactory> node = GetVirtualMethodImplNode(factory, _method);
                 if (node != null)
@@ -134,7 +134,8 @@ namespace ILCompiler.DependencyAnalysis
                     DefType[] potentialDefinitionInterfaces = potentialOverrideDefinition.RuntimeInterfaces;
                     for (int interfaceIndex = 0; interfaceIndex < potentialInterfaces.Length; interfaceIndex++)
                     {
-                        if (potentialInterfaces[interfaceIndex].ConvertToCanonForm(CanonicalFormKind.Specific) == methodOwningType)
+                        if (potentialInterfaces[interfaceIndex] == methodOwningType ||
+                            potentialInterfaces[interfaceIndex].ConvertToCanonForm(CanonicalFormKind.Specific) == methodOwningType)
                         {
                             MethodDesc interfaceMethod = _method.GetMethodDefinition();
                             if (methodOwningType.HasInstantiation)
@@ -171,6 +172,14 @@ namespace ILCompiler.DependencyAnalysis
                                 }
                                 else
                                 {
+#if !READYTORUN
+                                    if (implementingMethodInstantiation.OwningType.HasAssociatedTypes())
+                                    {
+                                        var body = factory.TypeSystemContext.GetDefaultInterfaceMethodTarget(implementingMethodInstantiation, potentialOverrideType);
+                                        dynamicDependencies.Add(new CombinedDependencyListEntry(factory.ExactMethodInstantiationsHashtableEntry(body), null, "Exact default interface GVM body"));
+                                    }
+                                    else
+#endif
 #if READYTORUN
                                     if (!factory.CanBeInGenericCycle(canonImpl))
 #endif

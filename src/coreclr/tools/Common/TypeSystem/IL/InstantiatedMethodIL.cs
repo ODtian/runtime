@@ -1,7 +1,9 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System;
 using Internal.TypeSystem;
+using Internal.TypeSystem.Ecma;
 
 using Debug = System.Diagnostics.Debug;
 
@@ -13,17 +15,37 @@ namespace Internal.IL
         private MethodIL _methodIL;
         private Instantiation _typeInstantiation;
         private Instantiation _methodInstantiation;
+        private readonly TypeDesc _associatedSelf;
+        private readonly Func<MethodDesc, MethodDesc> _bindInterfaceHelper;
 
         public InstantiatedMethodIL(MethodDesc owningMethod, MethodIL methodIL)
+            : this(owningMethod, methodIL, owningMethod, null)
+        {
+            Debug.Assert(owningMethod.HasInstantiation || owningMethod.OwningType.HasInstantiation);
+        }
+
+        public InstantiatedMethodIL(MethodDesc owningMethod, MethodIL methodIL, MethodDesc bodyOwner, TypeDesc associatedSelf,
+            Func<MethodDesc, MethodDesc> bindInterfaceHelper = null)
         {
             Debug.Assert(methodIL.GetMethodILDefinition() == methodIL);
-            Debug.Assert(owningMethod.HasInstantiation || owningMethod.OwningType.HasInstantiation);
 
             _methodIL = methodIL;
             _method = owningMethod;
 
-            _typeInstantiation = owningMethod.OwningType.Instantiation;
-            _methodInstantiation = owningMethod.Instantiation;
+            _typeInstantiation = bodyOwner.OwningType.Instantiation;
+            _methodInstantiation = bodyOwner.Instantiation;
+            _associatedSelf = associatedSelf;
+            _bindInterfaceHelper = bindInterfaceHelper;
+        }
+
+        public static MethodSignature BindInterfaceBodySignature(MethodSignature signature, TypeDesc associatedSelf)
+        {
+            using var context = new AssociatedSignatureType.InterfaceBodyContext(associatedSelf);
+            var builder = new MethodSignatureBuilder(signature);
+            builder.ReturnType = signature.ReturnType.InstantiateSignature(default, default);
+            for (int i = 0; i < signature.Length; i++)
+                builder[i] = signature[i].InstantiateSignature(default, default);
+            return builder.ToSignature();
         }
 
         public override MethodDesc OwningMethod
@@ -64,6 +86,7 @@ namespace Internal.IL
         {
             LocalVariableDefinition[] locals = _methodIL.GetLocals();
             LocalVariableDefinition[] clone = null;
+            using var self = new AssociatedSignatureType.InterfaceBodyContext(_associatedSelf);
 
             for (int i = 0; i < locals.Length; i++)
             {
@@ -89,10 +112,12 @@ namespace Internal.IL
         public override object GetObject(int token, NotFoundBehavior notFoundBehavior)
         {
             object o = _methodIL.GetObject(token, notFoundBehavior);
+            using var self = new AssociatedSignatureType.InterfaceBodyContext(_associatedSelf);
 
-            if (o is MethodDesc)
+            if (o is MethodDesc method)
             {
-                o = ((MethodDesc)o).InstantiateSignature(_typeInstantiation, _methodInstantiation);
+                method = method.InstantiateSignature(_typeInstantiation, _methodInstantiation);
+                o = _bindInterfaceHelper?.Invoke(method) ?? method;
             }
             else if (o is TypeDesc)
             {
@@ -119,7 +144,7 @@ namespace Internal.IL
 
         public override MethodIL GetMethodILDefinition()
         {
-            return _methodIL;
+            return _associatedSelf == null ? _methodIL : this;
         }
     }
 }

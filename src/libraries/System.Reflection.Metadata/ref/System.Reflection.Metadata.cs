@@ -894,6 +894,38 @@ namespace System.Reflection.Metadata
         public static implicit operator System.Reflection.Metadata.Handle (System.Reflection.Metadata.GenericParameterConstraintHandle handle) { throw null; }
         public static bool operator !=(System.Reflection.Metadata.GenericParameterConstraintHandle left, System.Reflection.Metadata.GenericParameterConstraintHandle right) { throw null; }
     }
+    public readonly partial struct TypeRule
+    {
+        private readonly object _dummy;
+        private readonly int _dummyPrimitive;
+        public System.Reflection.Metadata.EntityHandle Parent { get { throw null; } }
+        public System.Reflection.Metadata.TypeRuleKind Kind { get { throw null; } }
+        public ushort Flags { get { throw null; } }
+        public System.Reflection.Metadata.BlobHandle Left { get { throw null; } }
+        public System.Reflection.Metadata.BlobHandle Right { get { throw null; } }
+        public System.Reflection.Metadata.CustomAttributeHandleCollection GetCustomAttributes() { throw null; }
+    }
+    public enum TypeRuleKind : ushort
+    {
+        Binding = (ushort)1,
+        Equal = (ushort)2,
+        Subtype = (ushort)3,
+        Special = (ushort)4,
+    }
+    public readonly partial struct TypeRuleHandle : System.IEquatable<System.Reflection.Metadata.TypeRuleHandle>
+    {
+        private readonly int _dummyPrimitive;
+        public bool IsNil { get { throw null; } }
+        public override bool Equals(object? obj) { throw null; }
+        public bool Equals(System.Reflection.Metadata.TypeRuleHandle other) { throw null; }
+        public override int GetHashCode() { throw null; }
+        public static bool operator ==(System.Reflection.Metadata.TypeRuleHandle left, System.Reflection.Metadata.TypeRuleHandle right) { throw null; }
+        public static explicit operator System.Reflection.Metadata.TypeRuleHandle (System.Reflection.Metadata.EntityHandle handle) { throw null; }
+        public static explicit operator System.Reflection.Metadata.TypeRuleHandle (System.Reflection.Metadata.Handle handle) { throw null; }
+        public static implicit operator System.Reflection.Metadata.EntityHandle (System.Reflection.Metadata.TypeRuleHandle handle) { throw null; }
+        public static implicit operator System.Reflection.Metadata.Handle (System.Reflection.Metadata.TypeRuleHandle handle) { throw null; }
+        public static bool operator !=(System.Reflection.Metadata.TypeRuleHandle left, System.Reflection.Metadata.TypeRuleHandle right) { throw null; }
+    }
     public readonly partial struct GenericParameterConstraintHandleCollection : System.Collections.Generic.IEnumerable<System.Reflection.Metadata.GenericParameterConstraintHandle>, System.Collections.Generic.IReadOnlyCollection<System.Reflection.Metadata.GenericParameterConstraintHandle>, System.Collections.Generic.IReadOnlyList<System.Reflection.Metadata.GenericParameterConstraintHandle>, System.Collections.IEnumerable
     {
         private readonly int _dummyPrimitive;
@@ -1007,6 +1039,7 @@ namespace System.Reflection.Metadata
         GenericParameter = (byte)42,
         MethodSpecification = (byte)43,
         GenericParameterConstraint = (byte)44,
+        TypeRule = (byte)45,
         Document = (byte)48,
         MethodDebugInformation = (byte)49,
         LocalScope = (byte)50,
@@ -1386,6 +1419,11 @@ namespace System.Reflection.Metadata
             void System.IDisposable.Dispose() { }
         }
     }
+    public partial interface IAssociatedTypeProvider<TType, TGenericContext> : System.Reflection.Metadata.ISignatureTypeProvider<TType, TGenericContext>
+    {
+        TType GetSelfType(TGenericContext genericContext);
+        TType GetProjectionType(System.Reflection.Metadata.MetadataReader reader, TGenericContext genericContext, TType receiver, System.Reflection.Metadata.EntityHandle member, System.Collections.Immutable.ImmutableArray<TType> arguments);
+    }
     public partial interface ISignatureTypeProvider<TType, TGenericContext> : System.Reflection.Metadata.IConstructedTypeProvider<TType>, System.Reflection.Metadata.ISimpleTypeProvider<TType>, System.Reflection.Metadata.ISZArrayTypeProvider<TType>
     {
         TType GetFunctionPointerType(System.Reflection.Metadata.MethodSignature<TType> signature);
@@ -1697,6 +1735,7 @@ namespace System.Reflection.Metadata
         public System.Reflection.Metadata.FieldDefinition GetFieldDefinition(System.Reflection.Metadata.FieldDefinitionHandle handle) { throw null; }
         public System.Reflection.Metadata.GenericParameter GetGenericParameter(System.Reflection.Metadata.GenericParameterHandle handle) { throw null; }
         public System.Reflection.Metadata.GenericParameterConstraint GetGenericParameterConstraint(System.Reflection.Metadata.GenericParameterConstraintHandle handle) { throw null; }
+        public System.Reflection.Metadata.TypeRule GetTypeRule(System.Reflection.Metadata.TypeRuleHandle handle) { throw null; }
         public System.Guid GetGuid(System.Reflection.Metadata.GuidHandle handle) { throw null; }
         public System.Reflection.Metadata.ImportScope GetImportScope(System.Reflection.Metadata.ImportScopeHandle handle) { throw null; }
         public System.Reflection.Metadata.InterfaceImplementation GetInterfaceImplementation(System.Reflection.Metadata.InterfaceImplementationHandle handle) { throw null; }
@@ -2312,6 +2351,8 @@ namespace System.Reflection.Metadata
         GenericMethodParameter = (byte)30,
         RequiredModifier = (byte)31,
         OptionalModifier = (byte)32,
+        Self = (byte)35,
+        Projection = (byte)36,
         TypeHandle = (byte)64,
         Sentinel = (byte)65,
         Pinned = (byte)69,
@@ -2823,6 +2864,7 @@ namespace System.Reflection.Metadata.Ecma335
         public void AddFieldLayout(System.Reflection.Metadata.FieldDefinitionHandle field, int offset) { }
         public void AddFieldRelativeVirtualAddress(System.Reflection.Metadata.FieldDefinitionHandle field, int offset) { }
         public System.Reflection.Metadata.GenericParameterHandle AddGenericParameter(System.Reflection.Metadata.EntityHandle parent, System.Reflection.GenericParameterAttributes attributes, System.Reflection.Metadata.StringHandle name, int index) { throw null; }
+        public System.Reflection.Metadata.TypeRuleHandle AddTypeRule(System.Reflection.Metadata.EntityHandle parent, System.Reflection.Metadata.TypeRuleKind kind, ushort flags, System.Reflection.Metadata.BlobHandle left, System.Reflection.Metadata.BlobHandle right) { throw null; }
         public System.Reflection.Metadata.GenericParameterConstraintHandle AddGenericParameterConstraint(System.Reflection.Metadata.GenericParameterHandle genericParameter, System.Reflection.Metadata.EntityHandle constraint) { throw null; }
         public System.Reflection.Metadata.ImportScopeHandle AddImportScope(System.Reflection.Metadata.ImportScopeHandle parentScope, System.Reflection.Metadata.BlobHandle imports) { throw null; }
         public System.Reflection.Metadata.InterfaceImplementationHandle AddInterfaceImplementation(System.Reflection.Metadata.TypeDefinitionHandle type, System.Reflection.Metadata.EntityHandle implementedInterface) { throw null; }
@@ -2918,6 +2960,7 @@ namespace System.Reflection.Metadata.Ecma335
         public static System.Reflection.Metadata.ExportedTypeHandle ExportedTypeHandle(int rowNumber) { throw null; }
         public static System.Reflection.Metadata.FieldDefinitionHandle FieldDefinitionHandle(int rowNumber) { throw null; }
         public static System.Reflection.Metadata.GenericParameterConstraintHandle GenericParameterConstraintHandle(int rowNumber) { throw null; }
+        public static System.Reflection.Metadata.TypeRuleHandle TypeRuleHandle(int rowNumber) { throw null; }
         public static System.Reflection.Metadata.GenericParameterHandle GenericParameterHandle(int rowNumber) { throw null; }
         public static int GetHeapOffset(System.Reflection.Metadata.BlobHandle handle) { throw null; }
         public static int GetHeapOffset(System.Reflection.Metadata.GuidHandle handle) { throw null; }
@@ -3091,6 +3134,8 @@ namespace System.Reflection.Metadata.Ecma335
     }
     public readonly partial struct SignatureTypeEncoder
     {
+        public void Self() { }
+        public System.Reflection.Metadata.Ecma335.GenericTypeArgumentsEncoder Projection(System.Action<System.Reflection.Metadata.Ecma335.SignatureTypeEncoder> receiver, System.Reflection.Metadata.EntityHandle member, int argumentCount) { throw null; }
         private readonly object _dummy;
         private readonly int _dummyPrimitive;
         public SignatureTypeEncoder(System.Reflection.Metadata.BlobBuilder builder) { throw null; }
@@ -3178,6 +3223,7 @@ namespace System.Reflection.Metadata.Ecma335
         GenericParam = (byte)42,
         MethodSpec = (byte)43,
         GenericParamConstraint = (byte)44,
+        TypeRule = (byte)45,
         Document = (byte)48,
         MethodDebugInformation = (byte)49,
         LocalScope = (byte)50,

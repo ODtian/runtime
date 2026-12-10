@@ -1643,6 +1643,24 @@ HRESULT validateOneArg(
                     }
                 }
                 break;
+                case ELEMENT_TYPE_SELF:
+                break;
+            case ELEMENT_TYPE_PROJ:
+                {
+                    IfFailGo(validateOneArg(tk, pSig, NULL, pImport, FALSE));
+                    uint32_t member, arity;
+                    IfFailGo(pSig->GetData(&member));
+                    uint32_t rid = member >> 1;
+                    if (!rid || RidFromToken(rid) != rid ||
+                        (pImport && !pImport->IsValidToken(TokenFromRid(rid, (member & 1) ? mdtMemberRef : mdtMethodDef))))
+                        IfFailGo(META_E_BAD_SIGNATURE);
+                    IfFailGo(pSig->GetData(&arity));
+                    if (arity > USHRT_MAX)
+                        IfFailGo(META_E_BAD_SIGNATURE);
+                    for (uint32_t i = 0; i < arity; i++)
+                        IfFailGo(validateOneArg(tk, pSig, NULL, pImport, FALSE));
+                    break;
+                }
                 case ELEMENT_TYPE_VAR:
                 case ELEMENT_TYPE_MVAR:
                     // Validate that index is present.

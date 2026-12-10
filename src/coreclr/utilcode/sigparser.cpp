@@ -11,7 +11,7 @@
 #include "sigparser.h"
 #include "contract.h"
 
-HRESULT SigParser::SkipExactlyOne()
+HRESULT SigParser::SkipExactlyOne(bool *hasAssociatedType)
 {
     CONTRACTL
     {
@@ -28,6 +28,9 @@ HRESULT SigParser::SkipExactlyOne()
 
     IfFailRet(hr);
 
+    if (hasAssociatedType && (typ == ELEMENT_TYPE_SELF || typ == ELEMENT_TYPE_PROJ))
+        *hasAssociatedType = true;
+
     if (!CorIsPrimitiveType(typ))
     {
         switch ((DWORD)typ)
@@ -43,6 +46,7 @@ HRESULT SigParser::SkipExactlyOne()
                 IfFailRet(GetData(NULL));      // Skip RID
                 break;
             case ELEMENT_TYPE_OBJECT:
+            case ELEMENT_TYPE_SELF:
             case ELEMENT_TYPE_STRING:
             case ELEMENT_TYPE_TYPEDBYREF:
             case ELEMENT_TYPE_CANON_ZAPSIG:
@@ -53,7 +57,7 @@ HRESULT SigParser::SkipExactlyOne()
             case ELEMENT_TYPE_PINNED:
             case ELEMENT_TYPE_SZARRAY:
             case ELEMENT_TYPE_NATIVE_VALUETYPE_ZAPSIG:
-                IfFailRet(SkipExactlyOne());              // Skip referenced type
+                IfFailRet(SkipExactlyOne(hasAssociatedType));              // Skip referenced type
                 break;
 
             case ELEMENT_TYPE_VALUETYPE: //fallthru
@@ -61,18 +65,32 @@ HRESULT SigParser::SkipExactlyOne()
                 IfFailRet(GetToken(NULL));          // Skip RID
                 break;
 
+            case ELEMENT_TYPE_PROJ:
+                {
+                    IfFailRet(SkipExactlyOne(hasAssociatedType));
+                    uint32_t member, count;
+                    IfFailRet(GetData(&member));
+                    uint32_t rid = member >> 1;
+                    if (rid == 0 || RidFromToken(rid) != rid)
+                        return META_E_BAD_SIGNATURE;
+                    IfFailRet(GetData(&count));
+                    while (count--)
+                        IfFailRet(SkipExactlyOne(hasAssociatedType));
+                    break;
+                }
+
             case ELEMENT_TYPE_MODULE_ZAPSIG:
                 IfFailRet(GetData(NULL));      // Skip index
-                IfFailRet(SkipExactlyOne());   // Skip type
+                IfFailRet(SkipExactlyOne(hasAssociatedType));   // Skip type
                 break;
 
             case ELEMENT_TYPE_FNPTR:
-                IfFailRet(SkipSignature());
+                IfFailRet(SkipSignature(hasAssociatedType));
                 break;
 
             case ELEMENT_TYPE_ARRAY:
                 {
-                    IfFailRet(SkipExactlyOne());     // Skip element type
+                    IfFailRet(SkipExactlyOne(hasAssociatedType));     // Skip element type
                     uint32_t rank;
                     IfFailRet(GetData(&rank));    // Get rank
                     if (rank)
@@ -104,12 +122,12 @@ HRESULT SigParser::SkipExactlyOne()
                 break;
 
             case ELEMENT_TYPE_GENERICINST:
-              IfFailRet(SkipExactlyOne());          // Skip generic type
+              IfFailRet(SkipExactlyOne(hasAssociatedType));          // Skip generic type
               uint32_t argCnt;
               IfFailRet(GetData(&argCnt)); // Get number of parameters
               while (argCnt--)
               {
-                IfFailRet(SkipExactlyOne());        // Skip the parameters
+                IfFailRet(SkipExactlyOne(hasAssociatedType));        // Skip the parameters
               }
               break;
 
@@ -168,7 +186,7 @@ SigParser::SkipMethodHeaderSignature(
 //---------------------------------------------------------------------------------------
 //
 // Skip a sub signature (as immediately follows an ELEMENT_TYPE_FNPTR).
-HRESULT SigParser::SkipSignature()
+HRESULT SigParser::SkipSignature(bool *hasAssociatedType)
 {
     CONTRACTL
     {
@@ -184,11 +202,12 @@ HRESULT SigParser::SkipSignature()
 
     uint32_t cArgs;
 
-    IfFailRet(SkipMethodHeaderSignature(&cArgs));
+    IfFailRet(SkipMethodHeaderSignature(&cArgs, false));
 
     // Skip args.
+    IfFailRet(SkipExactlyOne(hasAssociatedType));
     while (cArgs) {
-        IfFailRet(SkipExactlyOne());
+        IfFailRet(SkipExactlyOne(hasAssociatedType));
         cArgs--;
     }
 

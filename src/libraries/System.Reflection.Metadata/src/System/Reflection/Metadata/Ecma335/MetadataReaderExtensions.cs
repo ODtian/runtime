@@ -91,6 +91,7 @@ namespace System.Reflection.Metadata.Ecma335
                 TableIndex.GenericParam => reader.GenericParamTable.RowSize,
                 TableIndex.MethodSpec => reader.MethodSpecTable.RowSize,
                 TableIndex.GenericParamConstraint => reader.GenericParamConstraintTable.RowSize,
+                TableIndex.TypeRule => reader.TypeRuleTable.RowSize,
 
                 // debug tables
                 TableIndex.Document => reader.DocumentTable.RowSize,
@@ -172,6 +173,7 @@ namespace System.Reflection.Metadata.Ecma335
                 TableIndex.GenericParam => reader.GenericParamTable.Block,
                 TableIndex.MethodSpec => reader.MethodSpecTable.Block,
                 TableIndex.GenericParamConstraint => reader.GenericParamConstraintTable.Block,
+                TableIndex.TypeRule => reader.TypeRuleTable.Block,
 
                 // debug tables
                 TableIndex.Document => reader.DocumentTable.Block,

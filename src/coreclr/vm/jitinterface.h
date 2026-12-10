@@ -286,11 +286,16 @@ struct TransientMethodDetails final
     TransientMethodDetails& operator=(TransientMethodDetails&&);
 };
 
+enum ConvToJitSigFlags : int;
 class CEEInfo : public ICorJitInfo
 {
     friend class CEEDynamicCodeInfo;
 
     void GetTypeContext(const CORINFO_SIG_INST* info, SigTypeContext* pTypeContext);
+    void ConvToJitSig(SigPointer sig, CORINFO_MODULE_HANDLE scope, mdToken token, SigTypeContext *context,
+                      ConvToJitSigFlags flags, CORINFO_SIG_INFO *result);
+    void getMethodSigInternal(CORINFO_METHOD_HANDLE method, CORINFO_SIG_INFO *result, CORINFO_CLASS_HANDLE owner, SignatureKind kind);
+    SArray<BYTE *> m_normalizedSignatures;
     MethodDesc* GetMethodFromContext(CORINFO_CONTEXT_HANDLE context);
     TypeHandle GetTypeFromContext(CORINFO_CONTEXT_HANDLE context);
     void GetTypeContext(CORINFO_CONTEXT_HANDLE context, SigTypeContext* pTypeContext);
@@ -374,6 +379,8 @@ public:
     virtual ~CEEInfo()
     {
         LIMITED_METHOD_CONTRACT;
+        for (COUNT_T i = 0; i < m_normalizedSignatures.GetCount(); i++)
+            delete[] m_normalizedSignatures[i];
 
 #if !defined(DACCESS_COMPILE)
         // Free all handles used by JIT

@@ -7,7 +7,7 @@ namespace Internal.TypeSystem
     {
         /// <summary>
         /// Gets the shared runtime determined form of the method. This is a canonical form of the method
-        /// where generic arguments of the method and the owning type have been converted to runtime determined types.
+        /// where shared generic arguments of the method and owning type become runtime determined types.
         /// </summary>
         public MethodDesc GetSharedRuntimeFormMethodTarget()
         {
@@ -16,8 +16,13 @@ namespace Internal.TypeSystem
             DefType owningType = OwningType as DefType;
             if (owningType != null)
             {
+                int typeArgumentCount = owningType.Instantiation.Length;
+                bool[] evidenceSlots = typeArgumentCount != 0 || HasInstantiation
+                    ? TypeSystemConstraintsHelpers.GetEvidenceSlots(GetTypicalMethodDefinition())
+                    : null;
+
                 // First find the method on the shared runtime form of the owning type
-                DefType sharedRuntimeOwningType = owningType.ConvertToSharedRuntimeDeterminedForm();
+                DefType sharedRuntimeOwningType = owningType.ConvertToSharedRuntimeDeterminedForm(evidenceSlots);
                 if (sharedRuntimeOwningType != owningType)
                 {
                     result = Context.GetMethodForInstantiatedType(
@@ -31,7 +36,7 @@ namespace Internal.TypeSystem
 
                     bool changed;
                     Instantiation sharedInstantiation = RuntimeDeterminedTypeUtilities.ConvertInstantiationToSharedRuntimeForm(
-                        Instantiation, uninstantiatedMethod.Instantiation, out changed);
+                        Instantiation, uninstantiatedMethod.Instantiation, evidenceSlots, typeArgumentCount, out changed);
 
                     // If either the instantiation changed, or we switched the owning type, we need to find the matching
                     // instantiated method.

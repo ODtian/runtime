@@ -2183,6 +2183,18 @@ namespace Mono.Linker.Steps
         /// <param name="reference">The type reference to mark.</param>
         /// <param name="reason">The reason why the marking is occuring</param>
         /// <returns>The resolved type definition if the reference can be resolved</returns>
+        void MarkTypeRules(IEnumerable<TypeRule> rules, MessageOrigin origin)
+        {
+            foreach (var rule in rules)
+            {
+                if (rule.Left != null)
+                    MarkType(rule.Left, new DependencyInfo(DependencyKind.ElementType, rule), origin);
+                if (rule.Right != null)
+                    MarkType(rule.Right, new DependencyInfo(DependencyKind.ElementType, rule), origin);
+                MarkCustomAttributes(rule, new DependencyInfo(DependencyKind.CustomAttribute, rule), origin);
+            }
+        }
+
         protected internal virtual TypeDefinition? MarkType(TypeReference reference, DependencyInfo reason, MessageOrigin origin)
         {
 #if DEBUG
@@ -2197,8 +2209,17 @@ namespace Mono.Linker.Steps
             if (reference is FunctionPointerType)
                 return null;
 
-            if (reference is GenericParameter)
+            if (reference is GenericParameter or AssociatedSelfType)
                 return null;
+
+            if (reference is AssociatedProjectionType projection)
+            {
+                MarkType(projection.Receiver, new DependencyInfo(DependencyKind.ElementType, projection), origin);
+                foreach (var argument in projection.Arguments)
+                    MarkType(argument, new DependencyInfo(DependencyKind.GenericArgumentType, projection), origin);
+                MarkMethod(projection.Declaration, new DependencyInfo(DependencyKind.MethodForSpecialType, projection), origin);
+                return null;
+            }
 
             TypeDefinition? type = Context.Resolve(reference);
 
@@ -2258,6 +2279,22 @@ namespace Mono.Linker.Steps
                 MarkType(type.DeclaringType, new DependencyInfo(DependencyKind.DeclaringType, type), typeOrigin);
             MarkCustomAttributes(type, new DependencyInfo(DependencyKind.CustomAttribute, type), typeOrigin);
             MarkSecurityDeclarations(type, new DependencyInfo(DependencyKind.CustomAttribute, type), typeOrigin);
+            if (type.HasTypeRules)
+                MarkTypeRules(type.TypeRules, typeOrigin);
+
+            // A kept type can serve as a static witness without being instantiated.
+            // Keep its associated binding descriptions and their MethodImpl slots.
+            foreach (var method in type.Methods)
+            {
+                if (method.HasTypeRules && method.TypeRules.Any(static rule => rule.Kind == 1) ||
+                    method.IsStatic && method.Name == "<CreateScopedExtensionReceiver>" && method.HasOverrides &&
+                    method.Overrides.Any(static slot =>
+                        slot.DeclaringType.GetElementType().Namespace == "System.Runtime.CompilerServices" &&
+                        slot.DeclaringType.GetElementType().Name == "IScopedExtensionReceiver`1"))
+                {
+                    MarkMethod(method, new DependencyInfo(DependencyKind.MethodForSpecialType, type), typeOrigin);
+                }
+            }
 
             if (type.IsMulticastDelegate())
             {
@@ -3429,6 +3466,8 @@ namespace Mono.Linker.Steps
                 MarkType(method.DeclaringType, new DependencyInfo(DependencyKind.DeclaringType, method), methodOrigin);
             MarkCustomAttributes(method, new DependencyInfo(DependencyKind.CustomAttribute, method), methodOrigin);
             MarkSecurityDeclarations(method, new DependencyInfo(DependencyKind.CustomAttribute, method), methodOrigin);
+            if (method.HasTypeRules)
+                MarkTypeRules(method.TypeRules, methodOrigin);
 
             MarkGenericParameterProvider(method, methodOrigin);
 

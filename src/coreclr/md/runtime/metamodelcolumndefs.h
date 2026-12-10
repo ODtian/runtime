@@ -397,6 +397,14 @@
     SCHEMA_ITEM_CDTKN(GenericParamConstraint, Constraint, TypeDefOrRef)
     SCHEMA_TABLE_END(GenericParamConstraint)
 
+    SCHEMA_TABLE_START(TypeRule)
+    SCHEMA_ITEM_CDTKN(TypeRule, Parent, TypeOrMethodDef)
+    SCHEMA_ITEM_ENTRY2(Kind, iUSHORT, 0xff, sizeof(USHORT))
+    SCHEMA_ITEM_ENTRY2(Flags, iUSHORT, 0xff, sizeof(USHORT))
+    SCHEMA_ITEM_BLOB(TypeRule, Left)
+    SCHEMA_ITEM_BLOB(TypeRule, Right)
+    SCHEMA_TABLE_END(TypeRule)
+
 #ifdef FEATURE_METADATA_EMIT_PORTABLE_PDB
     //-------------------------------------------------------------------------
     //Document

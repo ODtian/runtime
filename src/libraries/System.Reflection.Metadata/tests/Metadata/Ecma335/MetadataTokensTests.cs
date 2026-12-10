@@ -141,6 +141,7 @@ namespace System.Reflection.Metadata.Ecma335.Tests
                 TableIndex.GenericParam,
                 TableIndex.MethodSpec,
                 TableIndex.GenericParamConstraint,
+                TableIndex.TypeRule,
                 TableIndex.Document,
                 TableIndex.MethodDebugInformation,
                 TableIndex.LocalScope,

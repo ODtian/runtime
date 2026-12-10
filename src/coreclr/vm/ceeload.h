@@ -788,6 +788,9 @@ public:
 
     // Hashtable of instantiated methods and per-instantiation static methods
     PTR_InstMethodHashTable m_pInstMethodHashTable;
+    struct BoundInterfaceMethodContext *m_boundInterfaceMethods = nullptr;
+    struct GenericPrecisionDirectory *m_typePrecision = nullptr;
+    struct GenericPrecisionDirectory *m_methodPrecision = nullptr;
 
     // This is used by the Debugger. We need to store a dword
     // for a count of JMC functions. This is a count, not a pointer.

@@ -10,6 +10,22 @@ namespace Internal.TypeSystem
     /// </summary>
     public static class StandardCanonicalizationAlgorithm
     {
+#if !TYPE_LOADER_IMPLEMENTATION
+        internal static Instantiation KeepEvidenceSlots(Instantiation actual, Instantiation canon, TypeSystemEntity definition, int offset)
+        {
+            bool[] exact = TypeSystemConstraintsHelpers.GetEvidenceSlots(definition);
+            TypeDesc[] result = null;
+            for (int i = 0; i < actual.Length; i++)
+            {
+                if (exact[offset + i] && actual[i] != canon[i])
+                {
+                    result ??= ((System.ReadOnlySpan<TypeDesc>)canon).ToArray();
+                    result[i] = actual[i];
+                }
+            }
+            return result == null ? canon : new Instantiation(result);
+        }
+#endif
         /// <summary>
         /// Returns a new instantiation that canonicalizes all types in <paramref name="instantiation"/>
         /// if possible under the policy of '<paramref name="kind"/>'

@@ -775,13 +775,13 @@ public:
     // For example, when sharing at reference types "object" and "Struct<object>"
     // both induce sets of compatible instantiations, e.g. when used to build types
     // "List<object>" and "List<Struct<object>>" respectively.
-    static BOOL IsSharableInstantiation(Instantiation inst);
+    static BOOL IsSharableInstantiation(Instantiation inst, const struct GenericPrecision *precision = nullptr, DWORD offset = 0);
 
     // Determine if it is normalized canonical generic instantiation.
     //      Dictionary<__Canon, __Canon> -> TRUE
     //      Dictionary<__Canon, int> -> TRUE
     //      Dictionary<__Canon, String> -> FALSE
-    static BOOL IsCanonicalGenericInstantiation(Instantiation inst);
+    static BOOL IsCanonicalGenericInstantiation(Instantiation inst, const struct GenericPrecision *precision = nullptr);
 
     // Determine if it is the entirely-canonical generic instantiation
     //      Dictionary<__Canon, __Canon> -> TRUE

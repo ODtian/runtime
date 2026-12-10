@@ -93,6 +93,7 @@ set(VM_SOURCES_DAC_AND_WKS_COMMON
     gchandleutilities.cpp
     genericdict.cpp
     generics.cpp
+    genericprecision.cpp
     genmeth.cpp
     hash.cpp
     ilinstrumentation.cpp

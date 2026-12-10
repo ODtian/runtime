@@ -60,6 +60,7 @@ namespace System.Reflection.Metadata.Ecma335
         GenericParam = 1UL << TableIndex.GenericParam,
         MethodSpec = 1UL << TableIndex.MethodSpec,
         GenericParamConstraint = 1UL << TableIndex.GenericParamConstraint,
+        TypeRule = 1UL << TableIndex.TypeRule,
 
         Document = 1UL << TableIndex.Document,
         MethodDebugInformation = 1UL << TableIndex.MethodDebugInformation,
@@ -117,7 +118,8 @@ namespace System.Reflection.Metadata.Ecma335
           | NestedClass
           | GenericParam
           | MethodSpec
-          | GenericParamConstraint,
+          | GenericParamConstraint
+          | TypeRule,
 
         DebugTables =
             Document
@@ -229,6 +231,7 @@ namespace System.Reflection.Metadata.Ecma335
         internal const uint GenericParam = (uint)TableIndex.GenericParam;
         internal const uint MethodSpec = (uint)TableIndex.MethodSpec;
         internal const uint GenericParamConstraint = (uint)TableIndex.GenericParamConstraint;
+        internal const uint TypeRule = (uint)TableIndex.TypeRule;
 
         // debug tables:
         internal const uint Document = (uint)TableIndex.Document;
@@ -315,6 +318,7 @@ namespace System.Reflection.Metadata.Ecma335
         internal const uint GenericParam = HandleType.GenericParam << RowIdBitCount;
         internal const uint MethodSpec = HandleType.MethodSpec << RowIdBitCount;
         internal const uint GenericParamConstraint = HandleType.GenericParamConstraint << RowIdBitCount;
+        internal const uint TypeRule = HandleType.TypeRule << RowIdBitCount;
 
         // debug tables:
         internal const uint Document = HandleType.Document << RowIdBitCount;

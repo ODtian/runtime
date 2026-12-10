@@ -14896,6 +14896,36 @@ namespace System.Runtime.CompilerServices
         public InlineArrayAttribute(int length) { }
         public int Length { get { throw null; } }
     }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Interface, Inherited=false)]
+    public sealed partial class InlineCallableAttribute : System.Attribute
+    {
+        public InlineCallableAttribute() { }
+    }
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly ref partial struct ScopedExtensionSource
+    {
+        public ref T Reference<T>() where T : allows ref struct { throw null; }
+        public T Value<T>() where T : allows ref struct { throw null; }
+    }
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public ref partial struct ScopedExtensionReceiver<T> where T : allows ref struct
+    {
+        public ScopedExtensionReceiver(T value) { throw null; }
+        [System.Diagnostics.CodeAnalysis.UnscopedRefAttribute]
+        public ref T Receiver { get { throw null; } }
+    }
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public partial interface IScopedExtensionReceiver<T> where T : allows ref struct
+    {
+        static abstract System.Runtime.CompilerServices.ScopedExtensionReceiver<T> Create(System.Runtime.CompilerServices.ScopedExtensionSource source);
+    }
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public static partial class ScopedExtensionDispatch
+    {
+        public static System.Runtime.CompilerServices.ScopedExtensionReceiver<TWitness> Bind<TReceiver, [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembersAttribute(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.NonPublicMethods)] TWitness>(ref TReceiver receiver)
+            where TReceiver : allows ref struct
+            where TWitness : allows ref struct { throw null; }
+    }
     public partial interface INotifyCompletion
     {
         void OnCompleted(System.Action continuation);

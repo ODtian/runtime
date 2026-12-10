@@ -191,6 +191,7 @@ namespace System.Reflection.Metadata.Ecma335
             GenericParam = 19,
             GenericParamConstraint = 20,
             MethodSpec = 21,
+            TypeRule = 22,
 
             BitCount = 5
         }
@@ -221,6 +222,7 @@ namespace System.Reflection.Metadata.Ecma335
                 case HandleKind.GenericParameter: return HasCustomAttributeTag.GenericParam;
                 case HandleKind.GenericParameterConstraint: return HasCustomAttributeTag.GenericParamConstraint;
                 case HandleKind.MethodSpecification: return HasCustomAttributeTag.MethodSpec;
+                case HandleKind.TypeRule: return HasCustomAttributeTag.TypeRule;
 
                 default:
                     Throw.InvalidArgument_UnexpectedHandleKind(kind);
@@ -548,6 +550,7 @@ namespace System.Reflection.Metadata.Ecma335
             LocalVariable = 24,
             LocalConstant = 25,
             ImportScope = 26,
+            TypeRule = 27,
 
             BitCount = 5
         }
@@ -583,6 +586,7 @@ namespace System.Reflection.Metadata.Ecma335
                 case HandleKind.LocalVariable: return HasCustomDebugInformationTag.LocalVariable;
                 case HandleKind.LocalConstant: return HasCustomDebugInformationTag.LocalConstant;
                 case HandleKind.ImportScope: return HasCustomDebugInformationTag.ImportScope;
+                case HandleKind.TypeRule: return HasCustomDebugInformationTag.TypeRule;
 
                 default:
                     Throw.InvalidArgument_UnexpectedHandleKind(kind);

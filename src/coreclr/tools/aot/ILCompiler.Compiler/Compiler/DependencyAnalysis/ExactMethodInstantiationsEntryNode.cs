@@ -18,7 +18,7 @@ namespace ILCompiler.DependencyAnalysis
         public ExactMethodInstantiationsEntryNode(MethodDesc method)
         {
             Debug.Assert(!method.IsAbstract);
-            Debug.Assert(method.HasInstantiation);
+            Debug.Assert(method.HasInstantiation || method is CompilerTypeSystemContext.AssociatedInterfaceBody { Body.HasInstantiation: true });
             Debug.Assert(!method.GetCanonMethodTarget(CanonicalFormKind.Specific).IsCanonicalMethod(CanonicalFormKind.Any));
             _method = method;
         }

@@ -540,6 +540,7 @@ public:
         LPCSTR *szName);                    // [OUT] The name
 
     __checkReturn
+    STDMETHODIMP GetTypeRuleProps(mdTypeRule token, MDTypeRule *rule);
     STDMETHODIMP GetGenericParamConstraintProps(      // S_OK or error.
         mdGenericParamConstraint rd,        // [IN] The constraint token
         mdGenericParam *ptGenericParam,     // [OUT] GenericParam that is constrained

@@ -58,6 +58,7 @@ typedef mdToken mdTypeSpec;             // TypeSpec object
 typedef mdToken mdGenericParam;         // formal parameter to generic type or method
 typedef mdToken mdMethodSpec;           // instantiation of a generic method
 typedef mdToken mdGenericParamConstraint; // constraint on a formal generic parameter
+typedef mdToken mdTypeRule;
 
 // Application string.
 typedef mdToken mdString;               // User literal string token.
@@ -861,6 +862,25 @@ typedef COR_SIGNATURE* PCOR_SIGNATURE;      // pointer to a cor sig.  Not void* 
                                             // the bytes can be incremented easily
 typedef const COR_SIGNATURE* PCCOR_SIGNATURE;
 
+typedef enum CorTypeRuleKind
+{
+    trBinding = 1,
+    trEqual = 2,
+    trSubtype = 3,
+    trSpecial = 4
+} CorTypeRuleKind;
+
+typedef struct MDTypeRule
+{
+    mdToken parent;
+    CorTypeRuleKind kind;
+    uint16_t flags;
+    PCCOR_SIGNATURE left;
+    uint32_t cbLeft;
+    PCCOR_SIGNATURE right;
+    uint32_t cbRight;
+} MDTypeRule;
+
 
 typedef const char * MDUTF8CSTR;
 typedef char * MDUTF8STR;
@@ -919,8 +939,11 @@ typedef enum CorElementType
     ELEMENT_TYPE_INTERNAL       = 0x21,     // INTERNAL <typehandle>
     ELEMENT_TYPE_CMOD_INTERNAL  = 0x22,     // CMOD_INTERNAL <required (1 byte: non-zero if required, 0 if optional)> <typehandle>
 
+    ELEMENT_TYPE_SELF           = 0x23,     // implementation type in the current binding
+    ELEMENT_TYPE_PROJ           = 0x24,     // receiver, MethodDefOrRef, argument count, arguments
+
     // Note that this is the max of base type excluding modifiers
-    ELEMENT_TYPE_MAX            = 0x23,     // first invalid element type
+    ELEMENT_TYPE_MAX            = 0x25,     // first invalid element type
 
 
     ELEMENT_TYPE_MODIFIER       = 0x40,
@@ -1511,6 +1534,7 @@ typedef enum CorTokenType
     mdtGenericParam         = 0x2a000000,       //
     mdtMethodSpec           = 0x2b000000,       //
     mdtGenericParamConstraint = 0x2c000000,
+    mdtTypeRule               = 0x2d000000,
 
     mdtString               = 0x70000000,       //
     mdtName                 = 0x71000000,       //
@@ -1553,6 +1577,7 @@ typedef enum CorTokenType
 
 #define mdGenericParamNil           ((mdGenericParam)mdtGenericParam)
 #define mdGenericParamConstraintNil ((mdGenericParamConstraint)mdtGenericParamConstraint)
+#define mdTypeRuleNil               ((mdTypeRule)mdtTypeRule)
 #define mdMethodSpecNil             ((mdMethodSpec)mdtMethodSpec)
 
 #define mdStringNil                 ((mdString)mdtString)

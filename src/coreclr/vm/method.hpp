@@ -31,6 +31,7 @@ class FieldDesc;
 class PInvoke;
 class MethodDescChunk;
 class InstantiatedMethodDesc;
+struct BoundInterfaceMethodContext;
 class DictionaryLayout;
 class Dictionary;
 class GCCoverageInfo;
@@ -642,6 +643,7 @@ public:
     DictionaryLayout* GetDictionaryLayout();
 
     InstantiatedMethodDesc* AsInstantiatedMethodDesc() const;
+    DPTR(BoundInterfaceMethodContext) GetBoundInterfaceContext() const;
 
 #ifdef FEATURE_CODE_VERSIONING
     CodeVersionManager* GetCodeVersionManager();
@@ -3805,6 +3807,14 @@ public:
 // parameters (see MethodDesc::IsSharedByGenericInstantiations()).
 //-----------------------------------------------------------------------
 
+struct BoundInterfaceMethodContext
+{
+    PTR_MethodTable witness;
+    PTR_MethodTable requested;
+    PTR_MethodDesc entry;
+    BoundInterfaceMethodContext *next;
+};
+
 class InstantiatedMethodDesc final : public MethodDesc
 {
 
@@ -3911,6 +3921,7 @@ public:
 
     // Setup the IMD as unshared code
     void SetupUnsharedMethodInstantiation(DWORD numGenericArgs, TypeHandle *pInst, MethodDesc* pSharedDictionaryMethod = nullptr);
+    static MethodDesc *BindInterfaceBody(MethodDesc *body, MethodTable *owner, MethodTable *witness, MethodTable *requested, Instantiation args);
 
     // Setup the IMD as the special MethodDesc for a "generic" method
     void SetupGenericMethodDefinition(IMDInternalImport *pIMDII, LoaderAllocator* pAllocator, AllocMemTracker *pamTracker,
@@ -3925,6 +3936,7 @@ private:
         PTR_DictionaryLayout m_pDictLayout; //SharedMethodInstantiation
 
         PTR_MethodDesc m_pWrappedMethodDesc; // For WrapperStubWithInstantiations or HasSharedMethodDictionary
+        DPTR(BoundInterfaceMethodContext) m_boundInterfaceContext;
     };
 
 public: // <TODO>make private: JITinterface.cpp accesses through this </TODO>
@@ -3949,6 +3961,7 @@ private:
         SharedMethodInstantiation       = 0x03,
         WrapperStubWithInstantiations   = 0x04,
         HasSharedMethodDictionary       = 0x08,
+        BoundInterfaceBody              = 0x10,
     };
     WORD          m_wFlags2;
     WORD          m_wNumGenericArgs;
@@ -3970,6 +3983,18 @@ private:
                                                              bool specialize = false);
     friend struct ::cdac_data<InstantiatedMethodDesc>;
 };
+
+inline DPTR(BoundInterfaceMethodContext) MethodDesc::GetBoundInterfaceContext() const
+{
+    LIMITED_METHOD_DAC_CONTRACT;
+    if (GetClassification() == mcInstantiated)
+    {
+        auto imd = AsInstantiatedMethodDesc();
+        if ((imd->m_wFlags2 & InstantiatedMethodDesc::BoundInterfaceBody) != 0)
+            return imd->m_boundInterfaceContext;
+    }
+    return nullptr;
+}
 
 template<> struct cdac_data<InstantiatedMethodDesc>
 {

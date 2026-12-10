@@ -15,6 +15,26 @@ namespace Internal.IL.Stubs
     /// </summary>
     public static class RuntimeHelpersIntrinsics
     {
+        public static MethodDesc GetScopedExtensionFactoryBody(MethodDesc method)
+        {
+            var owner = (MetadataType)method.OwningType;
+            if (owner.Module != method.Context.SystemModule || method.Name != "Bind"u8 || method.Instantiation.Length != 2)
+                return null;
+
+            Instantiation args = method.Instantiation;
+            TypeDesc witness = args[1];
+            if (witness == args[0] || !witness.IsValueType)
+                return null;
+
+            TypeDesc factory = owner.Module.GetKnownType("System.Runtime.CompilerServices"u8, "IScopedExtensionReceiver`1"u8)
+                .MakeInstantiatedType(witness);
+            foreach (DefType iface in witness.RuntimeInterfaces)
+                if (iface == factory)
+                    return owner.GetKnownMethod("BindWithFactory"u8, null).MakeInstantiatedMethod(args);
+
+            return null;
+        }
+
         public static MethodIL EmitIL(MethodDesc method)
         {
             Debug.Assert(((MetadataType)method.OwningType).Name == "RuntimeHelpers"u8);

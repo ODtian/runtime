@@ -77,10 +77,8 @@
 
 #ifdef FEATURE_METADATA_EMIT_PORTABLE_PDB
 //Dummy tables to fill the gap to 0x30
-static CMiniColDef rDummy1Cols[] = { { 0 } };
 static CMiniColDef rDummy2Cols[] = { { 0 } };
 static CMiniColDef rDummy3Cols[] = { { 0 } };
-static const char* rDummy1ColNames[] = { "" };
 static const char* rDummy2ColNames[] = { "" };
 static const char* rDummy3ColNames[] = { "" };
 #endif // FEATURE_METADATA_EMIT_PORTABLE_PDB
@@ -319,7 +317,7 @@ const mdToken CMiniMdBase::mdtHasConstant[3] = {
     mdtProperty
 };
 
-const mdToken CMiniMdBase::mdtHasCustomAttribute[24] = {
+const mdToken CMiniMdBase::mdtHasCustomAttribute[23] = {
     mdtMethodDef,
     mdtFieldDef,
     mdtTypeRef,
@@ -341,7 +339,8 @@ const mdToken CMiniMdBase::mdtHasCustomAttribute[24] = {
     mdtManifestResource,
     mdtGenericParam,
     mdtGenericParamConstraint,
-    mdtMethodSpec
+    mdtMethodSpec,
+    mdtTypeRule
 };
 
 const mdToken CMiniMdBase::mdtHasFieldMarshal[2] = {
@@ -483,6 +482,7 @@ CMiniMdBase::CMiniMdBase()
     _ASSERTE((TypeFromToken(mdtGenericParam) >> 24)     == TBL_GenericParam);
     _ASSERTE((TypeFromToken(mdtMethodSpec) >> 24)       == TBL_MethodSpec);
     _ASSERTE((TypeFromToken(mdtGenericParamConstraint) >> 24) == TBL_GenericParamConstraint);
+    _ASSERTE((TypeFromToken(mdtTypeRule) >> 24) == TBL_TypeRule);
 #ifdef FEATURE_METADATA_EMIT_PORTABLE_PDB
     _ASSERTE((TypeFromToken(mdtDocument) >> 24)         == TBL_Document);
     _ASSERTE((TypeFromToken(mdtMethodDebugInformation) >> 24) == TBL_MethodDebugInformation);
@@ -770,7 +770,8 @@ CMiniMdBase::InitColsForTable(
                 iSize = 2;
                 _ASSERTE(pCols[ixCol].m_cbColumn == iSize);
 #ifndef FEATURE_METADATA_EMIT_PORTABLE_PDB
-                _ASSERTE(pCols[ixCol].m_oColumn == iOffset);
+                // A fixed-width field after a coded index has a schema-dependent offset.
+                _ASSERTE(pCols[ixCol].m_oColumn == 0xff || pCols[ixCol].m_oColumn == iOffset);
 #endif
                 break;
             case iLONG:

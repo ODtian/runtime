@@ -345,6 +345,8 @@ namespace Internal.TypeSystem
                 case TypeFlags.SignatureMethodVariable:
                 case TypeFlags.SignatureTypeVariable:
                     return true;
+                case TypeFlags.AssociatedType:
+                    return ((Internal.TypeSystem.Ecma.AssociatedSignatureType)thisType).ContainsSignatureVariables(treatGenericParameterLikeSignatureVariable);
 
                 case TypeFlags.GenericParameter:
                     if (treatGenericParameterLikeSignatureVariable)

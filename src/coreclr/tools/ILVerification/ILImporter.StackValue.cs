@@ -152,7 +152,7 @@ namespace Internal.IL
                 case TypeFlags.ByRef:
                     return CreateByRef(((ByRefType)type).ParameterType);
                 default:
-                    if (type.IsValueType || type.IsGenericParameter)
+                    if (type.IsValueType || type.IsGenericParameter || type.Category == TypeFlags.AssociatedType)
                         return CreateValueType(type);
                     else
                         return CreateObjRef(type);

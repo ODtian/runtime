@@ -475,6 +475,15 @@ namespace ILCompiler
 
         public override Utf8String GetMangledMethodName(MethodDesc method)
         {
+#if !READYTORUN
+            if (method is CompilerTypeSystemContext.AssociatedInterfaceBody bound)
+            {
+                Utf8StringBuilder name = new Utf8StringBuilder();
+                name.Append("__AssociatedInterfaceBody_"u8);
+                name.Append(GetMangledTypeName(bound.Self)).Append("__"u8).Append(GetMangledMethodName(bound.Body));
+                return name.ToUtf8String();
+            }
+#endif
             Utf8String utf8MangledName;
             lock (this)
             {

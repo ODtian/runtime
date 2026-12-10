@@ -2058,6 +2058,12 @@ MethodDesc* MethodDesc::ResolveGenericVirtualMethod(OBJECTREF *orThis, MethodTab
         : pMTOfThis->GetMethodDescForSlot(pStaticMDWithoutGenericMethodArgs->GetSlot());
 
     pTargetMDBeforeGenericMethodArgs->CheckRestore();
+    if (auto binding = pTargetMDBeforeGenericMethodArgs->GetBoundInterfaceContext())
+    {
+        return InstantiatedMethodDesc::BindInterfaceBody(pTargetMDBeforeGenericMethodArgs,
+            pTargetMDBeforeGenericMethodArgs->GetMethodTable(), binding->witness, binding->requested,
+            pStaticMD->GetMethodInstantiation());
+    }
 
     // The actual destination may lie anywhere in the inheritance hierarchy.
     // between the static descriptor and the target object.

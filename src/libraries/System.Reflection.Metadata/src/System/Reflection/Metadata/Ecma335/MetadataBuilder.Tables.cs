@@ -32,6 +32,7 @@ namespace System.Reflection.Metadata.Ecma335
         private struct FieldDefRow { public ushort Flags; public StringHandle Name; public BlobHandle Signature; }
         private struct FileTableRow { public uint Flags; public StringHandle FileName; public BlobHandle HashValue; }
         private struct GenericParamConstraintRow { public int Owner; public int Constraint; }
+        private struct TypeRuleRow { public int Parent; public TypeRuleKind Kind; public ushort Flags; public BlobHandle Left; public BlobHandle Right; }
         private struct GenericParamRow { public ushort Number; public ushort Flags; public int Owner; public StringHandle Name; }
         private struct ImplMapRow { public ushort MappingFlags; public int MemberForwarded; public StringHandle ImportName; public int ImportScope; }
         private struct InterfaceImplRow { public int Class; public int Interface; }
@@ -93,6 +94,7 @@ namespace System.Reflection.Metadata.Ecma335
         private readonly List<FieldDefRow> _fieldTable = new List<FieldDefRow>();
         private readonly List<FileTableRow> _fileTable = new List<FileTableRow>();
         private readonly List<GenericParamConstraintRow> _genericParamConstraintTable = new List<GenericParamConstraintRow>();
+        private readonly List<TypeRuleRow> _typeRuleTable = new List<TypeRuleRow>();
         private readonly List<GenericParamRow> _genericParamTable = new List<GenericParamRow>();
         private readonly List<ImplMapRow> _implMapTable = new List<ImplMapRow>();
         private readonly List<InterfaceImplRow> _interfaceImplTable = new List<InterfaceImplRow>();
@@ -180,6 +182,7 @@ namespace System.Reflection.Metadata.Ecma335
                 case TableIndex.GenericParam:           SetTableCapacity(_genericParamTable, rowCount); break;
                 case TableIndex.MethodSpec:             SetTableCapacity(_methodSpecTable, rowCount); break;
                 case TableIndex.GenericParamConstraint: SetTableCapacity(_genericParamConstraintTable, rowCount); break;
+                case TableIndex.TypeRule: SetTableCapacity(_typeRuleTable, rowCount); break;
                 case TableIndex.Document:               SetTableCapacity(_documentTable, rowCount); break;
                 case TableIndex.MethodDebugInformation: SetTableCapacity(_methodDebugInformationTable, rowCount); break;
                 case TableIndex.LocalScope:             SetTableCapacity(_localScopeTable, rowCount); break;
@@ -241,6 +244,7 @@ namespace System.Reflection.Metadata.Ecma335
                 case TableIndex.Field                   : return _fieldTable.Count;
                 case TableIndex.File                    : return _fileTable.Count;
                 case TableIndex.GenericParamConstraint  : return _genericParamConstraintTable.Count;
+                case TableIndex.TypeRule                : return _typeRuleTable.Count;
                 case TableIndex.GenericParam            : return _genericParamTable.Count;
                 case TableIndex.ImplMap                 : return _implMapTable.Count;
                 case TableIndex.InterfaceImpl           : return _interfaceImplTable.Count;
@@ -313,6 +317,7 @@ namespace System.Reflection.Metadata.Ecma335
             rowCounts[(int)TableIndex.Field] = _fieldTable.Count;
             rowCounts[(int)TableIndex.File] = _fileTable.Count;
             rowCounts[(int)TableIndex.GenericParamConstraint] = _genericParamConstraintTable.Count;
+            rowCounts[(int)TableIndex.TypeRule] = _typeRuleTable.Count;
             rowCounts[(int)TableIndex.GenericParam] = _genericParamTable.Count;
             rowCounts[(int)TableIndex.ImplMap] = _implMapTable.Count;
             rowCounts[(int)TableIndex.InterfaceImpl] = _interfaceImplTable.Count;
@@ -868,6 +873,19 @@ namespace System.Reflection.Metadata.Ecma335
             });
 
             return GenericParameterConstraintHandle.FromRowId(_genericParamConstraintTable.Count);
+        }
+
+        /// <summary>Adds a type rule. Rules must be added in TypeOrMethodDef coded index order.</summary>
+        public TypeRuleHandle AddTypeRule(EntityHandle parent, TypeRuleKind kind, ushort flags, BlobHandle left, BlobHandle right)
+        {
+            int parentIndex = CodedIndex.TypeOrMethodDef(parent);
+            if (_typeRuleTable.Count > 0 && _typeRuleTable[_typeRuleTable.Count - 1].Parent > parentIndex)
+            {
+                Throw.InvalidOperation_TableNotSorted(TableIndex.TypeRule);
+            }
+
+            _typeRuleTable.Add(new TypeRuleRow { Parent = parentIndex, Kind = kind, Flags = flags, Left = left, Right = right });
+            return TypeRuleHandle.FromRowId(_typeRuleTable.Count);
         }
 
         /// <summary>
@@ -1824,6 +1842,18 @@ namespace System.Reflection.Metadata.Ecma335
                 SerializeGenericParamConstraintTable(writer, metadataSizes);
             }
 
+            if (metadataSizes.IsPresent(TableIndex.TypeRule))
+            {
+                foreach (TypeRuleRow rule in _typeRuleTable)
+                {
+                    writer.WriteReference(rule.Parent, metadataSizes.TypeOrMethodDefCodedIndexIsSmall);
+                    writer.WriteUInt16((ushort)rule.Kind);
+                    writer.WriteUInt16(rule.Flags);
+                    writer.WriteReference(SerializeHandle(rule.Left), metadataSizes.BlobReferenceIsSmall);
+                    writer.WriteReference(SerializeHandle(rule.Right), metadataSizes.BlobReferenceIsSmall);
+                }
+            }
+
             // debug tables
             if (metadataSizes.IsPresent(TableIndex.Document))
             {
@@ -1904,7 +1934,7 @@ namespace System.Reflection.Metadata.Ecma335
                 MetadataSizes.SortedTypeSystemTables;
 
             // Consider filtering out type system tables that are not present:
-            sortedTables |= metadataSizes.PresentTablesMask & MetadataSizes.SortedDebugTables;
+            sortedTables |= metadataSizes.PresentTablesMask & (MetadataSizes.SortedDebugTables | (ulong)TableMask.TypeRule);
 
             writer.WriteUInt32(0); // reserved
             writer.WriteByte(MetadataFormatMajorVersion);

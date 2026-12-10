@@ -17,6 +17,7 @@
 #include "field.h"
 #include "eeconfig.h"
 #include "generics.h"
+#include "genericprecision.h"
 #include "genericdict.h"
 #include "typestring.h"
 #include "typekey.h"
@@ -57,7 +58,7 @@ TypeHandle ClassLoader::CanonicalizeGenericArg(TypeHandle thGenericArg)
 
  // Given the build-time ShareGenericCode setting, is the specified type
 // representation-sharable as a type parameter to a generic type or method ?
-/* static */ BOOL ClassLoader::IsSharableInstantiation(Instantiation inst)
+/* static */ BOOL ClassLoader::IsSharableInstantiation(Instantiation inst, const GenericPrecision *precision, DWORD offset)
 {
     CONTRACTL
     {
@@ -69,13 +70,13 @@ TypeHandle ClassLoader::CanonicalizeGenericArg(TypeHandle thGenericArg)
 
     for (DWORD i = 0; i < inst.GetNumArgs(); i++)
     {
-        if (CanonicalizeGenericArg(inst[i]).IsCanonicalSubtype())
+        if ((!precision || !precision->IsExact(offset + i)) && CanonicalizeGenericArg(inst[i]).IsCanonicalSubtype())
             return TRUE;
     }
     return FALSE;
 }
 
-/* static */ BOOL ClassLoader::IsCanonicalGenericInstantiation(Instantiation inst)
+/* static */ BOOL ClassLoader::IsCanonicalGenericInstantiation(Instantiation inst, const GenericPrecision *precision)
 {
     CONTRACTL
     {
@@ -87,7 +88,7 @@ TypeHandle ClassLoader::CanonicalizeGenericArg(TypeHandle thGenericArg)
 
     for (DWORD i = 0; i < inst.GetNumArgs(); i++)
     {
-        if (CanonicalizeGenericArg(inst[i]) != inst[i])
+        if ((!precision || !precision->IsExact(i)) && CanonicalizeGenericArg(inst[i]) != inst[i])
             return FALSE;
     }
     return TRUE;
@@ -135,10 +136,11 @@ TypeHandle ClassLoader::LoadCanonicalGenericInstantiation(const TypeKey *pTypeKe
 
     TypeHandle ret = TypeHandle();
     TypeHandle *repInst = (TypeHandle*) _alloca(dwAllocSize);
+    auto precision = GenericPrecision::Lookup(pTypeKey->GetModule(), pTypeKey->GetTypeToken());
 
     for (DWORD i = 0; i < ntypars; i++)
     {
-        repInst[i] = ClassLoader::CanonicalizeGenericArg(inst[i]);
+        repInst[i] = precision && precision->IsExact(i) ? inst[i] : ClassLoader::CanonicalizeGenericArg(inst[i]);
     }
 
     // Load the canonical instantiation

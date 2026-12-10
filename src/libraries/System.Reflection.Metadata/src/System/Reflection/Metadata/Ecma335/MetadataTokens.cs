@@ -422,6 +422,11 @@ namespace System.Reflection.Metadata.Ecma335
             return Metadata.GenericParameterConstraintHandle.FromRowId(ToRowId(rowNumber));
         }
 
+        public static TypeRuleHandle TypeRuleHandle(int rowNumber)
+        {
+            return Metadata.TypeRuleHandle.FromRowId(ToRowId(rowNumber));
+        }
+
         public static ModuleReferenceHandle ModuleReferenceHandle(int rowNumber)
         {
             return Metadata.ModuleReferenceHandle.FromRowId(ToRowId(rowNumber));

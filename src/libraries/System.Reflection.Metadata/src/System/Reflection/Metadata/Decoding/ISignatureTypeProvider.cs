@@ -3,6 +3,14 @@
 
 namespace System.Reflection.Metadata
 {
+    public interface IAssociatedTypeProvider<TType, TGenericContext> : ISignatureTypeProvider<TType, TGenericContext>
+    {
+        TType GetSelfType(TGenericContext genericContext);
+
+        TType GetProjectionType(MetadataReader reader, TGenericContext genericContext, TType receiver,
+            EntityHandle member, System.Collections.Immutable.ImmutableArray<TType> arguments);
+    }
+
     public interface ISignatureTypeProvider<TType, TGenericContext> : ISimpleTypeProvider<TType>, IConstructedTypeProvider<TType>
     {
         /// <summary>

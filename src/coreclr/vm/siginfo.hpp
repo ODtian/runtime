@@ -127,8 +127,8 @@ public:
     //=========================================================================
 
 
-        void ConvertToInternalExactlyOne(Module* pSigModule, const SigTypeContext *pTypeContext, SigBuilder * pSigBuilder, BOOL bSkipCustomModifier = TRUE);
-        void ConvertToInternalSignature(Module* pSigModule, const SigTypeContext *pTypeContext, SigBuilder * pSigBuilder, BOOL bSkipCustomModifier = TRUE);
+        void ConvertToInternalExactlyOne(Module* pSigModule, const SigTypeContext *pTypeContext, SigBuilder * pSigBuilder, BOOL bSkipCustomModifier = TRUE, const SigTypeContext *lexical = nullptr);
+        void ConvertToInternalSignature(Module* pSigModule, const SigTypeContext *pTypeContext, SigBuilder * pSigBuilder, BOOL bSkipCustomModifier = TRUE, const SigTypeContext *lexical = nullptr);
 
         // Copy the current part of the signature to the SigBuilder.
         // All copy methods advance internal state as if a Get was called.
@@ -1003,6 +1003,9 @@ class MetaSig
             // Boolean indicating if custom modifiers should
             // be compared.
             bool IgnoreCustomModifiers;
+            // During MethodImpl validation the implementing MT may still be under construction.
+            Module *bindingModule = nullptr;
+            mdTypeDef bindingOwner = mdTypeDefNil;
 
             CompareState() = default;
 
@@ -1053,7 +1056,9 @@ class MetaSig
             ModuleBase*         pModule2,
             const Substitution* pSubst2,
             BOOL                skipReturnTypeSig,
-            TokenPairList*      pVisited = NULL
+            TokenPairList*      pVisited = NULL,
+            Module*             bindingModule = nullptr,
+            mdTypeDef           bindingOwner = mdTypeDefNil
         );
 
         static BOOL CompareFieldSigs(

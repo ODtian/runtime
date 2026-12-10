@@ -10,6 +10,45 @@ namespace System.Reflection.Metadata.Ecma335.Tests
 {
     public class MetadataBuilderTests
     {
+        [Theory]
+        [InlineData(2047, 6)]
+        [InlineData(2048, 8)]
+        public void TypeRuleCustomAttributeParent(int rowCount, int attributeRowSize)
+        {
+            var metadata = new MetadataBuilder();
+            metadata.AddModule(0, default, default, default, default);
+            var owner = metadata.AddTypeDefinition(default, default, metadata.GetOrAddString("C"), default,
+                MetadataTokens.FieldDefinitionHandle(1), MetadataTokens.MethodDefinitionHandle(1));
+            var operand = metadata.GetOrAddBlob(new byte[] { (byte)SignatureTypeCode.Int32 });
+            TypeRuleHandle last = default;
+            for (int i = 0; i < rowCount; i++)
+            {
+                last = metadata.AddTypeRule(owner, TypeRuleKind.Equal, 0, operand, operand);
+            }
+
+            var constructor = metadata.AddMemberReference(owner, metadata.GetOrAddString(".ctor"), default);
+            var attribute = metadata.AddCustomAttribute(last, constructor, default);
+            var image = new BlobBuilder();
+            new MetadataRootBuilder(metadata).Serialize(image, 0, 0);
+            using (var provider = MetadataReaderProvider.FromMetadataImage(image.ToImmutableArray()))
+            {
+                var reader = provider.GetMetadataReader();
+                var rule = reader.GetTypeRule(last);
+                Assert.Equal(rowCount, reader.GetTableRowCount(TableIndex.TypeRule));
+                Assert.Equal(attributeRowSize, reader.GetTableRowSize(TableIndex.CustomAttribute));
+                Assert.Equal((EntityHandle)owner, rule.Parent);
+                Assert.Equal(TypeRuleKind.Equal, rule.Kind);
+                Assert.Equal(operand, rule.Left);
+                Assert.Equal(operand, rule.Right);
+                Assert.Equal((ushort)0, rule.Flags);
+                Assert.Equal(attribute, Assert.Single(rule.GetCustomAttributes()));
+                Assert.Equal((EntityHandle)last, reader.GetCustomAttribute(attribute).Parent);
+                Assert.Equal((rowCount << 5) | 0x16, CodedIndex.HasCustomAttribute(last));
+                Assert.Equal((rowCount << 5) | 0x1b, CodedIndex.HasCustomDebugInformation(last));
+                Assert.Throws<BadImageFormatException>(() => HasCustomAttributeTag.ConvertToHandle(0x37));
+            }
+        }
+
         [Fact]
         public void Ctor_Errors()
         {
@@ -193,7 +232,7 @@ namespace System.Reflection.Metadata.Ecma335.Tests
         public void GetRowCount_Errors()
         {
             var builder = new MetadataBuilder();
-            Assert.Throws<ArgumentOutOfRangeException>(() => builder.GetRowCount((TableIndex)0x2D));
+            Assert.Equal(0, builder.GetRowCount((TableIndex)0x2D));
             Assert.Throws<ArgumentOutOfRangeException>(() => builder.GetRowCount((TableIndex)0x2E));
             Assert.Throws<ArgumentOutOfRangeException>(() => builder.GetRowCount((TableIndex)0x2F));
             Assert.Throws<ArgumentOutOfRangeException>(() => builder.GetRowCount((TableIndex)0x38));

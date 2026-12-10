@@ -22,7 +22,7 @@ namespace ILCompiler.DependencyAnalysis
             // Pointer arrays also follow the same path
             Debug.Assert(!type.IsArrayTypeWithoutGenericInterfaces());
             Debug.Assert(MightHaveInterfaceDispatchMap(type, factory));
-            Debug.Assert(type.ConvertToCanonForm(CanonicalFormKind.Specific) == type);
+            Debug.Assert(NodeFactory.GetInterfaceDispatchType(type) == type);
 
             _type = type;
         }
@@ -257,7 +257,7 @@ namespace ILCompiler.DependencyAnalysis
                             {
                                 int genericContext = StaticVirtualMethodContextSource.None;
                                 if (result == DefaultInterfaceMethodResolution.DefaultImplementation &&
-                                    implMethod.GetCanonMethodTarget(CanonicalFormKind.Specific).RequiresInstArg())
+                                    factory.TypeSystemContext.GetDefaultInterfaceMethodTarget(implMethod, declType).RequiresInstArg())
                                 {
                                     // If this is a static virtual, also remember whether we need generic context.
                                     // The implementation is not callable without the generic context.

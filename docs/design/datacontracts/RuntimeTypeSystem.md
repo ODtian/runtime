@@ -1534,6 +1534,7 @@ And the following enumeration definitions
         UnsharedMethodInstantiation = 0x02,
         SharedMethodInstantiation = 0x03,
         WrapperStubWithInstantiations = 0x04,
+        HasSharedMethodDictionary = 0x08,
     }
 
     [Flags]
@@ -1958,7 +1959,7 @@ Determining if a method supports multiple code versions:
 
     private bool IsWrapperStubWithInstantiations(MethodDesc methodDesc)
     {
-        return /*Flags2 of InstantiatedMethodDesc at methodDesc.Address has WrapperStubWithInstantiations set*/;
+        return (Flags2 & InstantiatedMethodDescFlags2.KindMask) == InstantiatedMethodDescFlags2.WrapperStubWithInstantiations;
     }
 
     public bool IsVersionable(MethodDescHandle methodDesc)

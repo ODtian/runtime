@@ -529,7 +529,7 @@ namespace ILCompiler.DependencyAnalysis
                                 DefType providingInterfaceDefinitionType = (DefType)implMethod.OwningType;
                                 implMethod = implMethod.InstantiateSignature(defType.Instantiation, Instantiation.Empty);
 
-                                MethodDesc defaultIntfMethod = implMethod.GetCanonMethodTarget(CanonicalFormKind.Specific);
+                                MethodDesc defaultIntfMethod = factory.TypeSystemContext.GetDefaultInterfaceMethodTarget(implMethod, defType);
                                 if (!isStaticInterfaceMethod && defaultIntfMethod.IsCanonicalMethod(CanonicalFormKind.Any))
                                 {
                                     // Canonical instance default methods need to go through a thunk that adds the right generic context
@@ -613,8 +613,7 @@ namespace ILCompiler.DependencyAnalysis
             {
                 if (!_type.IsArrayTypeWithoutGenericInterfaces())
                 {
-                    // Sealed vtables have relative pointers, so to minimize size, we build sealed vtables for the canonical types
-                    dependencies.Add(new DependencyListEntry(factory.SealedVTable(_type.ConvertToCanonForm(CanonicalFormKind.Specific)), "Sealed Vtable"));
+                    dependencies.Add(new DependencyListEntry(factory.SealedVTable(_type), "Sealed Vtable"));
                 }
 
                 // Also add the un-normalized vtable slices of implemented interfaces.
@@ -771,7 +770,7 @@ namespace ILCompiler.DependencyAnalysis
 
             if (EmitVirtualSlots && !_type.IsArrayTypeWithoutGenericInterfaces())
             {
-                SealedVTableNode sealedVTable = factory.SealedVTable(_type.ConvertToCanonForm(CanonicalFormKind.Specific));
+                SealedVTableNode sealedVTable = factory.SealedVTable(_type);
                 if (sealedVTable.BuildSealedVTableSlots(factory, relocsOnly) && sealedVTable.NumSealedVTableEntries > 0)
                     flags |= (uint)EETypeFlags.HasSealedVTableEntriesFlag;
             }
@@ -1113,8 +1112,7 @@ namespace ILCompiler.DependencyAnalysis
         {
             if (EmitVirtualSlots && !_type.IsArrayTypeWithoutGenericInterfaces())
             {
-                // Sealed vtables have relative pointers, so to minimize size, we build sealed vtables for the canonical types
-                SealedVTableNode sealedVTable = factory.SealedVTable(_type.ConvertToCanonForm(CanonicalFormKind.Specific));
+                SealedVTableNode sealedVTable = factory.SealedVTable(_type);
 
                 if (sealedVTable.BuildSealedVTableSlots(factory, relocsOnly) && sealedVTable.NumSealedVTableEntries > 0)
                 {
@@ -1216,7 +1214,7 @@ namespace ILCompiler.DependencyAnalysis
         {
             if (MightHaveInterfaceDispatchMap(factory))
             {
-                ISymbolNode dispatchMap = factory.InterfaceDispatchMap(_type.ConvertToCanonForm(CanonicalFormKind.Specific));
+                ISymbolNode dispatchMap = factory.InterfaceDispatchMap(_type);
                 if (factory.Target.SupportsRelativePointers)
                     objData.EmitReloc(dispatchMap, RelocType.IMAGE_REL_BASED_RELPTR32);
                 else

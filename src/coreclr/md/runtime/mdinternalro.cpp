@@ -378,6 +378,10 @@ HRESULT MDInternalRO::EnumInit(     // return S_FALSE if record not found
         }
         break;
 
+    case mdtTypeRule:
+        IfFailGo(m_LiteWeightStgdb.m_MiniMd.getTypeRulesForParent(tkParent, &phEnum->u.m_ulEnd, &phEnum->u.m_ulStart));
+        break;
+
     case mdtGenericParamConstraint:
         IfFailGo(m_LiteWeightStgdb.m_MiniMd.getGenericParamConstraintsForGenericParam(
             RidFromToken(tkParent),
@@ -2528,6 +2532,11 @@ HRESULT MDInternalRO::GetGenericParamConstraintProps(      // S_OK or error.
 ErrExit:
     return hr;
 } // MDInternalRO::GetGenericParamConstraintProps
+
+HRESULT MDInternalRO::GetTypeRuleProps(mdTypeRule token, MDTypeRule *rule)
+{
+    return m_LiteWeightStgdb.m_MiniMd.getTypeRuleProps(token, rule);
+}
 
 //*****************************************************************************
 // Find methoddef of a particular associate with a property or an event
