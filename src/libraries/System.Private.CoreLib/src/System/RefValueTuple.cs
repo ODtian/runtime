@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 namespace System;
 
 [StructLayout(LayoutKind.Auto)]
-public ref struct RefValueTuple<[AllowsNonCopyable] T1>
+public ref struct RefValueTuple<T1>
     where T1 : allows ref struct
 {
     public T1 Item1;
@@ -20,7 +20,7 @@ public ref struct RefValueTuple<[AllowsNonCopyable] T1>
 }
 
 [StructLayout(LayoutKind.Auto)]
-public ref struct RefValueTuple<[AllowsNonCopyable] T1, [AllowsNonCopyable] T2>
+public ref struct RefValueTuple<T1, T2>
     where T1 : allows ref struct
     where T2 : allows ref struct
 {
@@ -36,7 +36,7 @@ public ref struct RefValueTuple<[AllowsNonCopyable] T1, [AllowsNonCopyable] T2>
 }
 
 [StructLayout(LayoutKind.Auto)]
-public ref struct RefValueTuple<[AllowsNonCopyable] T1, [AllowsNonCopyable] T2, [AllowsNonCopyable] T3>
+public ref struct RefValueTuple<T1, T2, T3>
     where T1 : allows ref struct
     where T2 : allows ref struct
     where T3 : allows ref struct
@@ -55,7 +55,7 @@ public ref struct RefValueTuple<[AllowsNonCopyable] T1, [AllowsNonCopyable] T2, 
 }
 
 [StructLayout(LayoutKind.Auto)]
-public ref struct RefValueTuple<[AllowsNonCopyable] T1, [AllowsNonCopyable] T2, [AllowsNonCopyable] T3, [AllowsNonCopyable] T4>
+public ref struct RefValueTuple<T1, T2, T3, T4>
     where T1 : allows ref struct
     where T2 : allows ref struct
     where T3 : allows ref struct
@@ -77,7 +77,7 @@ public ref struct RefValueTuple<[AllowsNonCopyable] T1, [AllowsNonCopyable] T2, 
 }
 
 [StructLayout(LayoutKind.Auto)]
-public ref struct RefValueTuple<[AllowsNonCopyable] T1, [AllowsNonCopyable] T2, [AllowsNonCopyable] T3, [AllowsNonCopyable] T4, [AllowsNonCopyable] T5>
+public ref struct RefValueTuple<T1, T2, T3, T4, T5>
     where T1 : allows ref struct
     where T2 : allows ref struct
     where T3 : allows ref struct
@@ -102,7 +102,7 @@ public ref struct RefValueTuple<[AllowsNonCopyable] T1, [AllowsNonCopyable] T2, 
 }
 
 [StructLayout(LayoutKind.Auto)]
-public ref struct RefValueTuple<[AllowsNonCopyable] T1, [AllowsNonCopyable] T2, [AllowsNonCopyable] T3, [AllowsNonCopyable] T4, [AllowsNonCopyable] T5, [AllowsNonCopyable] T6>
+public ref struct RefValueTuple<T1, T2, T3, T4, T5, T6>
     where T1 : allows ref struct
     where T2 : allows ref struct
     where T3 : allows ref struct
@@ -130,7 +130,7 @@ public ref struct RefValueTuple<[AllowsNonCopyable] T1, [AllowsNonCopyable] T2, 
 }
 
 [StructLayout(LayoutKind.Auto)]
-public ref struct RefValueTuple<[AllowsNonCopyable] T1, [AllowsNonCopyable] T2, [AllowsNonCopyable] T3, [AllowsNonCopyable] T4, [AllowsNonCopyable] T5, [AllowsNonCopyable] T6, [AllowsNonCopyable] T7>
+public ref struct RefValueTuple<T1, T2, T3, T4, T5, T6, T7>
     where T1 : allows ref struct
     where T2 : allows ref struct
     where T3 : allows ref struct
@@ -161,7 +161,7 @@ public ref struct RefValueTuple<[AllowsNonCopyable] T1, [AllowsNonCopyable] T2, 
 }
 
 [StructLayout(LayoutKind.Auto)]
-public ref struct RefValueTuple<[AllowsNonCopyable] T1, [AllowsNonCopyable] T2, [AllowsNonCopyable] T3, [AllowsNonCopyable] T4, [AllowsNonCopyable] T5, [AllowsNonCopyable] T6, [AllowsNonCopyable] T7, [AllowsNonCopyable] TRest>
+public ref struct RefValueTuple<T1, T2, T3, T4, T5, T6, T7, TRest>
     where T1 : allows ref struct
     where T2 : allows ref struct
     where T3 : allows ref struct

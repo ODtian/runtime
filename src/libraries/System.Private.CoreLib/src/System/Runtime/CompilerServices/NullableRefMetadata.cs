@@ -15,7 +15,7 @@ public sealed class NullableRefAttribute : Attribute;
 /// <summary>
 /// Represents a non-null mutable managed reference to a value of type <typeparamref name="T"/>.
 /// </summary>
-public ref struct Ref<[AllowsNonCopyable] T> where T : allows ref struct
+public ref struct Ref<T> where T : allows ref struct
 {
     private ref byte _value;
 
@@ -43,7 +43,7 @@ public ref struct Ref<[AllowsNonCopyable] T> where T : allows ref struct
 /// <summary>
 /// Represents a non-null read-only managed reference to a value of type <typeparamref name="T"/>.
 /// </summary>
-public ref struct ReadOnlyRef<[AllowsNonCopyable] T> where T : allows ref struct
+public ref struct ReadOnlyRef<T> where T : allows ref struct
 {
     private ref readonly byte _value;
 
@@ -67,7 +67,7 @@ public ref struct ReadOnlyRef<[AllowsNonCopyable] T> where T : allows ref struct
 /// <summary>
 /// Represents a possibly null mutable managed reference to a value of type <typeparamref name="T"/>.
 /// </summary>
-public ref struct NullableRef<[AllowsNonCopyable] T> where T : allows ref struct
+public ref struct NullableRef<T> where T : allows ref struct
 {
     private ref byte _value;
 
@@ -93,7 +93,7 @@ public ref struct NullableRef<[AllowsNonCopyable] T> where T : allows ref struct
 /// <summary>
 /// Represents a possibly null read-only managed reference to a value of type <typeparamref name="T"/>.
 /// </summary>
-public ref struct ReadOnlyNullableRef<[AllowsNonCopyable] T> where T : allows ref struct
+public ref struct ReadOnlyNullableRef<T> where T : allows ref struct
 {
     private ref readonly byte _value;
 
