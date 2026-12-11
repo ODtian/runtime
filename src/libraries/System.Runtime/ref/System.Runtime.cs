@@ -15102,23 +15102,6 @@ namespace System.Runtime.CompilerServices
     {
         public AllowsNonCopyableAttribute() { }
     }
-    [System.AttributeUsageAttribute(System.AttributeTargets.Struct, AllowMultiple=false, Inherited=false)]
-    public sealed partial class MustDisposeAttribute : System.Attribute
-    {
-        public MustDisposeAttribute() { }
-    }
-    [System.AttributeUsageAttribute(System.AttributeTargets.Struct | System.AttributeTargets.Class | System.AttributeTargets.Method | System.AttributeTargets.Assembly, AllowMultiple=false, Inherited=false)]
-    public sealed partial class ExclusiveBorrowAttribute : System.Attribute
-    {
-        public ExclusiveBorrowAttribute() { }
-    }
-    [System.AttributeUsageAttribute(System.AttributeTargets.Method | System.AttributeTargets.Property | System.AttributeTargets.ReturnValue | System.AttributeTargets.Parameter, AllowMultiple=false, Inherited=false)]
-    public sealed partial class BorrowFromAttribute : System.Attribute
-    {
-        public BorrowFromAttribute(string parameterName) { }
-        public BorrowFromAttribute(params string[] parameterNames) { }
-        public string[] ParameterNames { get { throw null; } }
-    }
     public static partial class Ownership
     {
         public static T Move<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T>(scoped ref T value) where T : allows ref struct { throw null; }

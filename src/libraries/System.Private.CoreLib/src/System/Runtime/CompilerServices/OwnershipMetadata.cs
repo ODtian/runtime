@@ -16,37 +16,6 @@ public sealed class NonCopyableAttribute : Attribute;
 public sealed class AllowsNonCopyableAttribute : Attribute;
 
 /// <summary>
-/// Indicates that values of a <see cref="NonCopyableAttribute"/> struct must be explicitly disposed or moved before leaving scope.
-/// </summary>
-[AttributeUsage(AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
-public sealed class MustDisposeAttribute : Attribute;
-
-/// <summary>
-/// Enables exclusive-borrow checking (aliasing XOR mutability) for copyable types within the annotated scope.
-/// </summary>
-[AttributeUsage(AttributeTargets.Struct | AttributeTargets.Class | AttributeTargets.Method | AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
-public sealed class ExclusiveBorrowAttribute : Attribute;
-
-/// <summary>
-/// Restricts the borrow origin of a returned or output reference to the specified parameter names.
-/// </summary>
-[AttributeUsage(AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.ReturnValue | AttributeTargets.Parameter, AllowMultiple = false, Inherited = false)]
-public sealed class BorrowFromAttribute : Attribute
-{
-    public BorrowFromAttribute(string parameterName)
-    {
-        ParameterNames = [parameterName];
-    }
-
-    public BorrowFromAttribute(params string[] parameterNames)
-    {
-        ParameterNames = parameterNames;
-    }
-
-    public string[] ParameterNames { get; }
-}
-
-/// <summary>
 /// Provides explicit ownership transfer primitives for non-copyable and general values.
 /// </summary>
 public static class Ownership
