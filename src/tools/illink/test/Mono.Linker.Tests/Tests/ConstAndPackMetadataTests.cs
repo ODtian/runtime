@@ -31,6 +31,9 @@ namespace Mono.Linker.Tests
             var typePackParamAttrRef = new TypeReference("System.Runtime.CompilerServices", "TypePackParameterAttribute", module, systemRuntimeScope);
             var typePackParamCtor = new MethodReference(".ctor", module.TypeSystem.Void, typePackParamAttrRef) { HasThis = true };
 
+            var scopedRefAttrRef = new TypeReference("System.Runtime.CompilerServices", "ScopedRefAttribute", module, systemRuntimeScope);
+            var scopedRefCtor = new MethodReference(".ctor", module.TypeSystem.Void, scopedRefAttrRef) { HasThis = true };
+
             var fixedBuf = new TypeDefinition("Test", "FixedBuf`2", TypeAttributes.Public | TypeAttributes.SequentialLayout | TypeAttributes.Sealed, valueTypeRef);
             var tElem = new GenericParameter("T", fixedBuf);
             var tLen = new GenericParameter("TLen", fixedBuf);
@@ -52,6 +55,12 @@ namespace Mono.Linker.Tests
             variadic.GenericParameters.Add(ts);
             module.Types.Add(variadic);
 
+            var refCarrier = new TypeDefinition("Test", "ScopedFieldCarrier", TypeAttributes.Public | TypeAttributes.SequentialLayout | TypeAttributes.Sealed, valueTypeRef);
+            var scopedField = new FieldDefinition("_scopedRef", FieldAttributes.Public, new ByReferenceType(intTypeRef));
+            scopedField.CustomAttributes.Add(new CustomAttribute(scopedRefCtor));
+            refCarrier.Fields.Add(scopedField);
+            module.Types.Add(refCarrier);
+
             using var bytes = new MemoryStream();
             module.Write(bytes);
             bytes.Position = 0;
@@ -66,6 +75,11 @@ namespace Mono.Linker.Tests
             var rtQuery = roundTripped.GetType("Test.Query`1");
             Assert.NotNull(rtQuery);
             Assert.Contains(rtQuery.GenericParameters[0].CustomAttributes, a => a.AttributeType.Name == "TypePackParameterAttribute");
+
+            var rtCarrier = roundTripped.GetType("Test.ScopedFieldCarrier");
+            Assert.NotNull(rtCarrier);
+            var rtField = Assert.Single(rtCarrier.Fields, f => f.Name == "_scopedRef");
+            Assert.Contains(rtField.CustomAttributes, a => a.AttributeType.Name == "ScopedRefAttribute");
         }
     }
 }

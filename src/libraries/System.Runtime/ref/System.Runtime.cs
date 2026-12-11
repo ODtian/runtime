@@ -15633,6 +15633,326 @@ namespace System.Runtime.CompilerServices
         public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
         public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
     }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1>>
+        where T1 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T3> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2, T3>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public System.Runtime.CompilerServices.Ref<T3> Item3;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2, System.Runtime.CompilerServices.Ref<T3> item3) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T4> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public System.Runtime.CompilerServices.Ref<T3> Item3;
+        public System.Runtime.CompilerServices.Ref<T4> Item4;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2, System.Runtime.CompilerServices.Ref<T3> item3, System.Runtime.CompilerServices.Ref<T4> item4) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T5> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public System.Runtime.CompilerServices.Ref<T3> Item3;
+        public System.Runtime.CompilerServices.Ref<T4> Item4;
+        public System.Runtime.CompilerServices.Ref<T5> Item5;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2, System.Runtime.CompilerServices.Ref<T3> item3, System.Runtime.CompilerServices.Ref<T4> item4, System.Runtime.CompilerServices.Ref<T5> item5) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T6> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public System.Runtime.CompilerServices.Ref<T3> Item3;
+        public System.Runtime.CompilerServices.Ref<T4> Item4;
+        public System.Runtime.CompilerServices.Ref<T5> Item5;
+        public System.Runtime.CompilerServices.Ref<T6> Item6;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2, System.Runtime.CompilerServices.Ref<T3> item3, System.Runtime.CompilerServices.Ref<T4> item4, System.Runtime.CompilerServices.Ref<T5> item5, System.Runtime.CompilerServices.Ref<T6> item6) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T7> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+        where T7 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public System.Runtime.CompilerServices.Ref<T3> Item3;
+        public System.Runtime.CompilerServices.Ref<T4> Item4;
+        public System.Runtime.CompilerServices.Ref<T5> Item5;
+        public System.Runtime.CompilerServices.Ref<T6> Item6;
+        public System.Runtime.CompilerServices.Ref<T7> Item7;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2, System.Runtime.CompilerServices.Ref<T3> item3, System.Runtime.CompilerServices.Ref<T4> item4, System.Runtime.CompilerServices.Ref<T5> item5, System.Runtime.CompilerServices.Ref<T6> item6, System.Runtime.CompilerServices.Ref<T7> item7) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T7, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TRest> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7, TRest>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+        where T7 : allows ref struct
+        where TRest : System.Runtime.CompilerServices.ITypePack<TRest>, allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public System.Runtime.CompilerServices.Ref<T3> Item3;
+        public System.Runtime.CompilerServices.Ref<T4> Item4;
+        public System.Runtime.CompilerServices.Ref<T5> Item5;
+        public System.Runtime.CompilerServices.Ref<T6> Item6;
+        public System.Runtime.CompilerServices.Ref<T7> Item7;
+        public TRest Rest;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2, System.Runtime.CompilerServices.Ref<T3> item3, System.Runtime.CompilerServices.Ref<T4> item4, System.Runtime.CompilerServices.Ref<T5> item5, System.Runtime.CompilerServices.Ref<T6> item6, System.Runtime.CompilerServices.Ref<T7> item7, TRest rest) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1>>
+        where T1 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T3> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T3> Item3;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2, System.Runtime.CompilerServices.ReadOnlyRef<T3> item3) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T4> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T3> Item3;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T4> Item4;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2, System.Runtime.CompilerServices.ReadOnlyRef<T3> item3, System.Runtime.CompilerServices.ReadOnlyRef<T4> item4) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T5> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T3> Item3;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T4> Item4;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T5> Item5;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2, System.Runtime.CompilerServices.ReadOnlyRef<T3> item3, System.Runtime.CompilerServices.ReadOnlyRef<T4> item4, System.Runtime.CompilerServices.ReadOnlyRef<T5> item5) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T6> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T3> Item3;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T4> Item4;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T5> Item5;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T6> Item6;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2, System.Runtime.CompilerServices.ReadOnlyRef<T3> item3, System.Runtime.CompilerServices.ReadOnlyRef<T4> item4, System.Runtime.CompilerServices.ReadOnlyRef<T5> item5, System.Runtime.CompilerServices.ReadOnlyRef<T6> item6) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T7> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+        where T7 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T3> Item3;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T4> Item4;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T5> Item5;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T6> Item6;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T7> Item7;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2, System.Runtime.CompilerServices.ReadOnlyRef<T3> item3, System.Runtime.CompilerServices.ReadOnlyRef<T4> item4, System.Runtime.CompilerServices.ReadOnlyRef<T5> item5, System.Runtime.CompilerServices.ReadOnlyRef<T6> item6, System.Runtime.CompilerServices.ReadOnlyRef<T7> item7) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] T7, [System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TRest> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7, TRest>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+        where T7 : allows ref struct
+        where TRest : System.Runtime.CompilerServices.ITypePack<TRest>, allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T3> Item3;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T4> Item4;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T5> Item5;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T6> Item6;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T7> Item7;
+        public TRest Rest;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2, System.Runtime.CompilerServices.ReadOnlyRef<T3> item3, System.Runtime.CompilerServices.ReadOnlyRef<T4> item4, System.Runtime.CompilerServices.ReadOnlyRef<T5> item5, System.Runtime.CompilerServices.ReadOnlyRef<T6> item6, System.Runtime.CompilerServices.ReadOnlyRef<T7> item7, TRest rest) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackWitnessVisitor, allows ref struct { }
+        public static void ForEachReadOnlyWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyWitnessVisitor, allows ref struct { }
+        public static void ForEachType<[System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEachTypeWithWitness<[System.Runtime.CompilerServices.ExactGenericParameterAttribute, System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TWitnessPack, [System.Runtime.CompilerServices.AllowsNonCopyableAttribute] TVisitor>(scoped ref TVisitor visitor) where TWitnessPack : System.Runtime.CompilerServices.ITypePackWitness, allows ref struct where TVisitor : System.Runtime.CompilerServices.ITypePackTypeWitnessVisitor, allows ref struct { }
+    }
     [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
     public partial interface IScopedExtensionWitness<TSelf> where TSelf : allows ref struct
     {
@@ -15955,7 +16275,7 @@ namespace System.Runtime.CompilerServices
         [System.ObsoleteAttribute("This API supports obsolete formatter-based serialization. It should not be called or extended by application code.", DiagnosticId="SYSLIB0051", UrlFormat="https://aka.ms/dotnet-warnings/{0}")]
         public override void GetObjectData(System.Runtime.Serialization.SerializationInfo info, System.Runtime.Serialization.StreamingContext context) { }
     }
-    [System.AttributeUsageAttribute(System.AttributeTargets.Parameter, Inherited=false)]
+    [System.AttributeUsageAttribute(System.AttributeTargets.Parameter | System.AttributeTargets.Field, Inherited=false)]
     [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
     public sealed partial class ScopedRefAttribute : System.Attribute
     {

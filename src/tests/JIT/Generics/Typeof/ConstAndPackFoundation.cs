@@ -587,7 +587,7 @@ public class ConstAndPackFoundation
 
     private struct MutateAndCollectVisitor : ITypePackVisitor
     {
-        public int Sum;
+        public long Sum;
         public int Count;
 
         public void Visit<T>(scoped ref T item) where T : allows ref struct
@@ -597,6 +597,12 @@ public class ConstAndPackFoundation
             {
                 ref int v = ref Unsafe.As<T, int>(ref item);
                 v *= 2;
+                Sum += v;
+            }
+            else if (typeof(T) == typeof(long))
+            {
+                ref long v = ref Unsafe.As<T, long>(ref item);
+                v *= 3;
                 Sum += v;
             }
             else if (typeof(T) == typeof(Ref<int>))
@@ -671,12 +677,18 @@ public class ConstAndPackFoundation
 
     private struct ReadOnlySumVisitor : ITypePackReadOnlyVisitor
     {
-        public int Sum;
+        public long Sum;
+        public int Count;
 
         public void Visit<T>(scoped in T item) where T : allows ref struct
         {
+            Count++;
             if (typeof(T) == typeof(int))
                 Sum += Unsafe.As<T, int>(ref Unsafe.AsRef(in item));
+            else if (typeof(T) == typeof(long))
+                Sum += Unsafe.As<T, long>(ref Unsafe.AsRef(in item));
+            else if (typeof(T) == typeof(Span<int>))
+                Sum += Unsafe.As<T, Span<int>>(ref Unsafe.AsRef(in item))[0];
         }
     }
 
@@ -690,26 +702,64 @@ public class ConstAndPackFoundation
         {
             string val = typeof(T) == typeof(int)
                 ? Unsafe.As<T, int>(ref item).ToString()
-                : typeof(T) == typeof(string)
-                    ? Unsafe.As<T, string>(ref item)
-                    : typeof(T) == typeof(Ref<int>)
-                        ? Unsafe.As<T, Ref<int>>(ref item).Value.ToString()
-                        : typeof(T).Name;
+                : typeof(T) == typeof(long)
+                    ? Unsafe.As<T, long>(ref item).ToString()
+                    : typeof(T) == typeof(string)
+                        ? Unsafe.As<T, string>(ref item)
+                        : typeof(T) == typeof(Ref<int>)
+                            ? Unsafe.As<T, Ref<int>>(ref item).Value.ToString()
+                            : typeof(T).Name;
             Log.Add($"{typeof(TWitness).Name}:{val}");
+        }
+    }
+
+    private struct MutateWithWitnessVisitor : ITypePackWitnessVisitor
+    {
+        public List<string> Log;
+
+        public void Visit<T, TWitness>(scoped ref T item)
+            where T : allows ref struct
+            where TWitness : allows ref struct
+        {
+            int tag = int.Parse(typeof(TWitness).Name.Substring(1));
+            if (typeof(T) == typeof(int))
+            {
+                ref int v = ref Unsafe.As<T, int>(ref item);
+                v += tag * 10;
+                Log.Add($"{typeof(TWitness).Name}:Int32={v}");
+            }
+            else if (typeof(T) == typeof(long))
+            {
+                ref long v = ref Unsafe.As<T, long>(ref item);
+                v += tag * 100L;
+                Log.Add($"{typeof(TWitness).Name}:Int64={v}");
+            }
+            else if (typeof(T) == typeof(Span<int>))
+            {
+                Span<int> sp = Unsafe.As<T, Span<int>>(ref item);
+                sp[0] += tag;
+                Log.Add($"{typeof(TWitness).Name}:Span={sp[0]}");
+            }
         }
     }
 
     private struct ReadOnlyWitnessZipVisitor : ITypePackReadOnlyWitnessVisitor
     {
-        public int WeightedSum;
+        public long WeightedSum;
+        public int Count;
 
         public void Visit<T, TWitness>(scoped in T item)
             where T : allows ref struct
             where TWitness : allows ref struct
         {
+            Count++;
             int weight = int.Parse(typeof(TWitness).Name.Substring(1));
             if (typeof(T) == typeof(int))
-                WeightedSum += weight * Unsafe.As<T, int>(ref Unsafe.AsRef(in item));
+                WeightedSum += weight * (long)Unsafe.As<T, int>(ref Unsafe.AsRef(in item));
+            else if (typeof(T) == typeof(long))
+                WeightedSum += weight * Unsafe.As<T, long>(ref Unsafe.AsRef(in item));
+            else if (typeof(T) == typeof(Span<int>))
+                WeightedSum += weight * (long)Unsafe.As<T, Span<int>>(ref Unsafe.AsRef(in item))[0];
         }
     }
 
@@ -859,6 +909,12 @@ public class ConstAndPackFoundation
         Assert.NotNull(typeof(ITypePack<>).GetMethod("ForEachTypeWithWitness")!.GetGenericArguments()[0].GetCustomAttribute<AllowsNonCopyableAttribute>());
         Assert.NotNull(typeof(TypePack<>).GetMethod("ForEachWithWitness")!.GetGenericArguments()[0].GetCustomAttribute<AllowsNonCopyableAttribute>());
         Assert.NotNull(typeof(RefTypePack<>).GetMethod("ForEachWithWitness")!.GetGenericArguments()[0].GetCustomAttribute<AllowsNonCopyableAttribute>());
+        Assert.NotNull(typeof(RefPack<>).GetGenericArguments()[0].GetCustomAttribute<ExactGenericParameterAttribute>());
+        Assert.NotNull(typeof(RefPack<>).GetGenericArguments()[0].GetCustomAttribute<AllowsNonCopyableAttribute>());
+        Assert.NotNull(typeof(RefPack<>).GetMethod("ForEachWithWitness")!.GetGenericArguments()[0].GetCustomAttribute<AllowsNonCopyableAttribute>());
+        Assert.NotNull(typeof(ReadOnlyRefPack<>).GetGenericArguments()[0].GetCustomAttribute<ExactGenericParameterAttribute>());
+        Assert.NotNull(typeof(ReadOnlyRefPack<>).GetGenericArguments()[0].GetCustomAttribute<AllowsNonCopyableAttribute>());
+        Assert.NotNull(typeof(ReadOnlyRefPack<>).GetMethod("ForEachReadOnlyWithWitness")!.GetGenericArguments()[0].GetCustomAttribute<AllowsNonCopyableAttribute>());
 
         // Shape mismatch throws InvalidOperationException
         Assert.Throws<InvalidOperationException>(() =>
@@ -875,6 +931,214 @@ public class ConstAndPackFoundation
         });
     }
 
+    private static void TestRefPacksAndReadOnlyRefPacks()
+    {
+        // ScopedRefAttribute allows both Parameter and Field (for expand-ref fields)
+        AttributeUsageAttribute scopedRefUsage = typeof(ScopedRefAttribute).GetCustomAttribute<AttributeUsageAttribute>()!;
+        Assert.NotNull(scopedRefUsage);
+        Assert.Equal(AttributeTargets.Parameter | AttributeTargets.Field, scopedRefUsage.ValidOn);
+        Assert.False(scopedRefUsage.Inherited);
+
+        // 2-element RefPack<int, long>: in-place mutation, readonly traversal, and witness zipping (T is Ti, not Ref<Ti>)
+        int a = 10;
+        long b = 100L;
+        var rp2 = new RefPack<int, long>(new Ref<int>(ref a), new Ref<long>(ref b));
+        Assert.Equal(2, RefPack<int, long>.Length);
+
+        var mut2 = new MutateAndCollectVisitor();
+        RefPack<int, long>.ForEach(ref rp2, ref mut2);
+        Assert.Equal(2, mut2.Count);
+        Assert.Equal(320L, mut2.Sum);
+        Assert.Equal(20, a);
+        Assert.Equal(300L, b);
+
+        var roSum2 = new ReadOnlySumVisitor();
+        RefPack<int, long>.ForEachReadOnly(in rp2, ref roSum2);
+        Assert.Equal(2, roSum2.Count);
+        Assert.Equal(320L, roSum2.Sum);
+
+        var mutWitness2 = new MutateWithWitnessVisitor { Log = new List<string>() };
+        RefPack<int, long>.ForEachWithWitness<TypePack<W1, W2>, MutateWithWitnessVisitor>(ref rp2, ref mutWitness2);
+        Assert.Equal(30, a);
+        Assert.Equal(500L, b);
+        Assert.Equal(new[] { "W1:Int32=30", "W2:Int64=500" }, mutWitness2.Log);
+
+        var roWitness2 = new ReadOnlyWitnessZipVisitor();
+        RefPack<int, long>.ForEachReadOnlyWithWitness<TypePack<W1, W2>, ReadOnlyWitnessZipVisitor>(in rp2, ref roWitness2);
+        Assert.Equal(2, roWitness2.Count);
+        Assert.Equal(1030L, roWitness2.WeightedSum);
+
+        var rp2TypeNames = new List<string>();
+        var rp2TypeVisitor = new TypeVisitor { Names = rp2TypeNames };
+        RefPack<int, long>.ForEachType(ref rp2TypeVisitor);
+        Assert.Equal(new[] { "Int32", "Int64" }, rp2TypeNames);
+
+        var rp2TypePairs = new List<string>();
+        var rp2TypeWitnessVisitor = new TypeWitnessVisitor { Pairs = rp2TypePairs };
+        RefPack<int, long>.ForEachTypeWithWitness<TypePack<W1, W2>, TypeWitnessVisitor>(ref rp2TypeWitnessVisitor);
+        Assert.Equal(new[] { "Int32/W1", "Int64/W2" }, rp2TypePairs);
+
+        // RefPack used as witness pack
+        var tpAsData = new TypePack<int, long>(5, 6L);
+        var mutFromRefPackWitness = new MutateWithWitnessVisitor { Log = new List<string>() };
+        TypePack<int, long>.ForEachWithWitness<RefPack<W1, W2>, MutateWithWitnessVisitor>(ref tpAsData, ref mutFromRefPackWitness);
+        Assert.Equal(15, tpAsData.Item1);
+        Assert.Equal(206L, tpAsData.Item2);
+        Assert.Equal(new[] { "W1:Int32=15", "W2:Int64=206" }, mutFromRefPackWitness.Log);
+
+        // >7 elements: 9-element chunked RefPack (7 + 2, including long and ref struct Span<int>)
+        int r1 = 1, r2 = 2, r3 = 3, r4 = 4, r5 = 5, r6 = 6, r7 = 7;
+        long r8 = 80L;
+        Span<int> r9Span = stackalloc int[] { 90 };
+        var rp9 = new RefPack<int, int, int, int, int, int, int, RefPack<long, Span<int>>>(
+            new Ref<int>(ref r1), new Ref<int>(ref r2), new Ref<int>(ref r3), new Ref<int>(ref r4),
+            new Ref<int>(ref r5), new Ref<int>(ref r6), new Ref<int>(ref r7),
+            new RefPack<long, Span<int>>(new Ref<long>(ref r8), new Ref<Span<int>>(ref r9Span)));
+        Assert.Equal(9, RefPack<int, int, int, int, int, int, int, RefPack<long, Span<int>>>.Length);
+
+        var mut9 = new MutateAndCollectVisitor();
+        RefPack<int, int, int, int, int, int, int, RefPack<long, Span<int>>>.ForEach(ref rp9, ref mut9);
+        Assert.Equal(9, mut9.Count);
+        Assert.Equal(386L, mut9.Sum);
+        Assert.Equal(2, r1);
+        Assert.Equal(14, r7);
+        Assert.Equal(240L, r8);
+
+        var mutWitness9 = new MutateWithWitnessVisitor { Log = new List<string>() };
+        RefPack<int, int, int, int, int, int, int, RefPack<long, Span<int>>>.ForEachWithWitness<
+            TypePack<W1, W2, W3, W4, W5, W6, W7, TypePack<W8, W9>>,
+            MutateWithWitnessVisitor>(ref rp9, ref mutWitness9);
+        Assert.Equal(12, r1);
+        Assert.Equal(84, r7);
+        Assert.Equal(1040L, r8);
+        Assert.Equal(99, r9Span[0]);
+        Assert.Equal(9, mutWitness9.Log.Count);
+        Assert.Equal("W1:Int32=12", mutWitness9.Log[0]);
+        Assert.Equal("W7:Int32=84", mutWitness9.Log[6]);
+        Assert.Equal("W8:Int64=1040", mutWitness9.Log[7]);
+        Assert.Equal("W9:Span=99", mutWitness9.Log[8]);
+
+        var rp9OpenLog = new List<string>();
+        VisitOpenPack<
+            RefPack<int, int, int, int, int, int, int, RefPack<long, Span<int>>>,
+            TypePack<W1, W2, W3, W4, W5, W6, W7, TypePack<W8, W9>>>(ref rp9, rp9OpenLog);
+        Assert.Equal(9, rp9OpenLog.Count);
+        Assert.Equal("W1:12", rp9OpenLog[0]);
+        Assert.Equal("W8:1040", rp9OpenLog[7]);
+        Assert.Equal("W9:Span`1", rp9OpenLog[8]);
+
+        var rp9RoSum = new ReadOnlySumVisitor();
+        RefPack<int, int, int, int, int, int, int, RefPack<long, Span<int>>>.ForEachReadOnly(in rp9, ref rp9RoSum);
+        Assert.Equal(9, rp9RoSum.Count);
+        Assert.Equal(1475L, rp9RoSum.Sum);
+
+        var rp9RoWitness = new ReadOnlyWitnessZipVisitor();
+        RefPack<int, int, int, int, int, int, int, RefPack<long, Span<int>>>.ForEachReadOnlyWithWitness<
+            TypePack<W1, W2, W3, W4, W5, W6, W7, TypePack<W8, W9>>,
+            ReadOnlyWitnessZipVisitor>(in rp9, ref rp9RoWitness);
+        Assert.Equal(9, rp9RoWitness.Count);
+        Assert.Equal(10891L, rp9RoWitness.WeightedSum);
+
+        // 2-element ReadOnlyRefPack<int, long>
+        int c1 = 11;
+        long c2 = 220L;
+        var ro2 = new ReadOnlyRefPack<int, long>(new ReadOnlyRef<int>(in c1), new ReadOnlyRef<long>(in c2));
+        Assert.Equal(2, ReadOnlyRefPack<int, long>.Length);
+
+        var roPackSum2 = new ReadOnlySumVisitor();
+        ReadOnlyRefPack<int, long>.ForEachReadOnly(in ro2, ref roPackSum2);
+        Assert.Equal(2, roPackSum2.Count);
+        Assert.Equal(231L, roPackSum2.Sum);
+
+        var roPackWitness2 = new ReadOnlyWitnessZipVisitor();
+        ReadOnlyRefPack<int, long>.ForEachReadOnlyWithWitness<TypePack<W1, W2>, ReadOnlyWitnessZipVisitor>(in ro2, ref roPackWitness2);
+        Assert.Equal(2, roPackWitness2.Count);
+        Assert.Equal(451L, roPackWitness2.WeightedSum);
+
+        var ro2TypeNames = new List<string>();
+        var ro2TypeVisitor = new TypeVisitor { Names = ro2TypeNames };
+        ReadOnlyRefPack<int, long>.ForEachType(ref ro2TypeVisitor);
+        Assert.Equal(new[] { "Int32", "Int64" }, ro2TypeNames);
+
+        var ro2TypePairs = new List<string>();
+        var ro2TypeWitnessVisitor = new TypeWitnessVisitor { Pairs = ro2TypePairs };
+        ReadOnlyRefPack<int, long>.ForEachTypeWithWitness<TypePack<W1, W2>, TypeWitnessVisitor>(ref ro2TypeWitnessVisitor);
+        Assert.Equal(new[] { "Int32/W1", "Int64/W2" }, ro2TypePairs);
+
+        // ReadOnlyRefPack used as witness pack
+        var tpRoWitness = new ReadOnlyWitnessZipVisitor();
+        TypePack<int, long>.ForEachReadOnlyWithWitness<ReadOnlyRefPack<W1, W2>, ReadOnlyWitnessZipVisitor>(in tpAsData, ref tpRoWitness);
+        Assert.Equal(2, tpRoWitness.Count);
+        Assert.Equal(15L + 2L * 206L, tpRoWitness.WeightedSum);
+
+        // Mutable traversal of ReadOnlyRefPack throws NotSupportedException
+        Assert.Throws<NotSupportedException>(() =>
+        {
+            int x = 1;
+            long y = 2L;
+            var roLocal = new ReadOnlyRefPack<int, long>(new ReadOnlyRef<int>(in x), new ReadOnlyRef<long>(in y));
+            var mv = new MutateAndCollectVisitor();
+            ReadOnlyRefPack<int, long>.ForEach(ref roLocal, ref mv);
+        });
+        Assert.Throws<NotSupportedException>(() =>
+        {
+            int x = 1;
+            long y = 2L;
+            var roLocal = new ReadOnlyRefPack<int, long>(new ReadOnlyRef<int>(in x), new ReadOnlyRef<long>(in y));
+            var mwv = new MutateWithWitnessVisitor { Log = new List<string>() };
+            ReadOnlyRefPack<int, long>.ForEachWithWitness<TypePack<W1, W2>, MutateWithWitnessVisitor>(ref roLocal, ref mwv);
+        });
+
+        // >7 elements: 9-element chunked ReadOnlyRefPack (7 + 2, including long and ref struct Span<int>)
+        var ro9 = new ReadOnlyRefPack<int, int, int, int, int, int, int, ReadOnlyRefPack<long, Span<int>>>(
+            new ReadOnlyRef<int>(in r1), new ReadOnlyRef<int>(in r2), new ReadOnlyRef<int>(in r3), new ReadOnlyRef<int>(in r4),
+            new ReadOnlyRef<int>(in r5), new ReadOnlyRef<int>(in r6), new ReadOnlyRef<int>(in r7),
+            new ReadOnlyRefPack<long, Span<int>>(new ReadOnlyRef<long>(in r8), new ReadOnlyRef<Span<int>>(in r9Span)));
+        Assert.Equal(9, ReadOnlyRefPack<int, int, int, int, int, int, int, ReadOnlyRefPack<long, Span<int>>>.Length);
+
+        var ro9Sum = new ReadOnlySumVisitor();
+        ReadOnlyRefPack<int, int, int, int, int, int, int, ReadOnlyRefPack<long, Span<int>>>.ForEachReadOnly(in ro9, ref ro9Sum);
+        Assert.Equal(9, ro9Sum.Count);
+        Assert.Equal(1475L, ro9Sum.Sum);
+
+        var ro9Witness = new ReadOnlyWitnessZipVisitor();
+        ReadOnlyRefPack<int, int, int, int, int, int, int, ReadOnlyRefPack<long, Span<int>>>.ForEachReadOnlyWithWitness<
+            TypePack<W1, W2, W3, W4, W5, W6, W7, TypePack<W8, W9>>,
+            ReadOnlyWitnessZipVisitor>(in ro9, ref ro9Witness);
+        Assert.Equal(9, ro9Witness.Count);
+        Assert.Equal(10891L, ro9Witness.WeightedSum);
+
+        Assert.Throws<NotSupportedException>(() =>
+        {
+            int z1 = 1, z2 = 2, z3 = 3, z4 = 4, z5 = 5, z6 = 6, z7 = 7;
+            long z8 = 8L;
+            var roChunked = new ReadOnlyRefPack<int, int, int, int, int, int, int, ReadOnlyRefPack<long>>(
+                new ReadOnlyRef<int>(in z1), new ReadOnlyRef<int>(in z2), new ReadOnlyRef<int>(in z3), new ReadOnlyRef<int>(in z4),
+                new ReadOnlyRef<int>(in z5), new ReadOnlyRef<int>(in z6), new ReadOnlyRef<int>(in z7),
+                new ReadOnlyRefPack<long>(new ReadOnlyRef<long>(in z8)));
+            var mv = new MutateAndCollectVisitor();
+            ReadOnlyRefPack<int, int, int, int, int, int, int, ReadOnlyRefPack<long>>.ForEach(ref roChunked, ref mv);
+        });
+
+        // Shape mismatch on RefPack and ReadOnlyRefPack throws InvalidOperationException
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            int x = 1;
+            long y = 2L;
+            var rpLocal = new RefPack<int, long>(new Ref<int>(ref x), new Ref<long>(ref y));
+            var badLog = new List<string>();
+            VisitOpenPack<RefPack<int, long>, TypePack<W1>>(ref rpLocal, badLog);
+        });
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            int x = 1;
+            long y = 2L;
+            var roLocal = new ReadOnlyRefPack<int, long>(new ReadOnlyRef<int>(in x), new ReadOnlyRef<long>(in y));
+            var v = new ReadOnlyWitnessZipVisitor();
+            ReadOnlyRefPack<int, long>.ForEachReadOnlyWithWitness<TypePack<W1>, ReadOnlyWitnessZipVisitor>(in roLocal, ref v);
+        });
+    }
+
     [Fact]
     public static void TestEntryPoint()
     {
@@ -882,5 +1146,6 @@ public class ConstAndPackFoundation
         TestConstValues();
         TestRefsAndRefValueTuplesAndOwnership();
         TestTypePacks();
+        TestRefPacksAndReadOnlyRefPacks();
     }
 }
