@@ -243,6 +243,14 @@ namespace ILLink.RoslynAnalyzer
 
             foreach (var overrideParam in overrideMethod.GetMetadataParameters())
             {
+                // The engine compiler projects associated types as source
+                // declarations with no value parameters. A metadata binding
+                // uses one descriptor parameter to identify its declaration.
+                if (baseMethod.Parameters.IsEmpty && overrideMethod.IsStatic &&
+                    overrideMethod.Parameters.Length == 1 &&
+                    overrideParam.ParameterSymbol?.Type.TryGetAttribute(
+                        "System.Runtime.CompilerServices.AssociatedTypeAttribute", out _) == true)
+                    continue;
                 var baseParam = baseMethod.GetParameter(overrideParam.Index);
                 var baseParameterAnnotation = FlowAnnotations.GetMethodParameterAnnotation(baseParam);
                 var overrideParameterAnnotation = FlowAnnotations.GetMethodParameterAnnotation(overrideParam);

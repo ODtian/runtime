@@ -25,6 +25,10 @@ namespace Internal.TypeSystem
                     TypeDesc typeToConvert = instantiation[instantiationIndex];
                     TypeSystemContext context = typeToConvert.Context;
                     TypeDesc canonForm = context.ConvertToCanon(typeToConvert, ref currentPolicy);
+                    if (currentPolicy == CanonicalFormKind.Specific && typeToConvert is MetadataType &&
+                        !typeToConvert.IsCanonicalSubtype(CanonicalFormKind.Any) &&
+                        openInstantiation[instantiationIndex] is GenericParameterDesc { RequiresSpecialization: true })
+                        canonForm = typeToConvert;
                     TypeDesc runtimeDeterminedForm = typeToConvert;
 
                     Debug.Assert(openInstantiation[instantiationIndex] is GenericParameterDesc);

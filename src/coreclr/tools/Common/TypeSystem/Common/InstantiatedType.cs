@@ -261,8 +261,63 @@ namespace Internal.TypeSystem
                 }
             }
 
-            return (clone == null) ? this : _typeDef.Context.GetInstantiatedType(_typeDef, new Instantiation(clone));
+            var result = (clone == null) ? this : _typeDef.Context.GetInstantiatedType(_typeDef, new Instantiation(clone));
+#if !TYPE_LOADER_IMPLEMENTATION
+            return result.ResolveAssociatedType();
+#else
+            return result;
+#endif
         }
+
+#if !TYPE_LOADER_IMPLEMENTATION
+        internal TypeDesc ResolveAssociatedType()
+        {
+            var result = this;
+            if (result.Instantiation.Length == 2 &&
+                result.Name == "TypeProjection`2"u8 &&
+                result.Namespace == "System.Runtime.CompilerServices"u8 &&
+                result.Module == Context.SystemModule &&
+                result.Instantiation[0] is MetadataType receiver &&
+                result.Instantiation[1] is MetadataType descriptor)
+            {
+                // Compare the complete, closed descriptor. The last arguments
+                // belong to the associated type, the prefix to its interface.
+                for (MetadataType type = receiver; type != null; type = type.BaseType)
+                {
+                    TypeDesc bound = FindAssociatedType(type, descriptor);
+                    if (bound != null) return bound;
+                }
+                foreach (DefType iface in receiver.RuntimeInterfaces)
+                {
+                    TypeDesc bound = FindAssociatedType(iface, descriptor);
+                    if (bound != null) return bound;
+                }
+            }
+            return result;
+        }
+
+        private static TypeDesc FindAssociatedType(DefType type, MetadataType descriptor)
+        {
+            Instantiation inst = descriptor.Instantiation;
+            foreach (MethodDesc method in type.GetMethods())
+            {
+                if (!method.HasCustomAttribute("System.Runtime.CompilerServices", "AssociatedTypeBindingAttribute"))
+                    continue;
+                MethodSignature signature = method.Signature;
+                if (!signature.IsStatic || signature.Length != 1 ||
+                    signature[0].GetTypeDefinition() != descriptor.GetTypeDefinition())
+                    continue;
+                int arity = signature.GenericParameterCount;
+                if (arity > inst.Length) continue;
+                Instantiation args = arity == 0 ? Instantiation.Empty :
+                    new Instantiation(((ReadOnlySpan<TypeDesc>)inst).Slice(inst.Length - arity).ToArray());
+                if (signature[0].InstantiateSignature(default, args) != descriptor)
+                    continue;
+                return signature.ReturnType.InstantiateSignature(default, args);
+            }
+            return null;
+        }
+#endif
 
         /// <summary>
         /// Instantiate an array of TypeDescs over typeInstantiation and methodInstantiation

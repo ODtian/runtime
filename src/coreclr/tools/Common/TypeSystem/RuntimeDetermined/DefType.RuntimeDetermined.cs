@@ -77,7 +77,12 @@ namespace Internal.TypeSystem
 
             if (clone != null)
             {
-                return Context.GetInstantiatedType((MetadataType)typeDefinition, new Instantiation(clone));
+                var result = Context.GetInstantiatedType((MetadataType)typeDefinition, new Instantiation(clone));
+#if !TYPE_LOADER_IMPLEMENTATION
+                return result.ResolveAssociatedType();
+#else
+                return result;
+#endif
             }
 
             return this;

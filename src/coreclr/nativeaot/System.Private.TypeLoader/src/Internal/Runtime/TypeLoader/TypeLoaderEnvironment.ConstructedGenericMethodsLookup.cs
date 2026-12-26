@@ -294,14 +294,15 @@ namespace Internal.Runtime.TypeLoader
         //      - dictionaryPointer: (if applicable) pointer to the dictionary to be used with the GVM call
         public bool TryGetGenericVirtualMethodPointer(InstantiatedMethod method, out IntPtr methodPointer, out IntPtr dictionaryPointer)
         {
-            if (!method.CanShareNormalGenericCode())
+            // A reference argument marked for specialization in the original
+            // metadata may require its own implementation. The runtime loader
+            // has no generic-parameter attributes, so consult the emitted
+            // instantiations before trying the shared template.
+            if (TryLookupExactMethodPointer(method, out methodPointer))
             {
-                if (TryLookupExactMethodPointer(method, out methodPointer))
-                {
-                    Debug.Assert(methodPointer != IntPtr.Zero);
-                    dictionaryPointer = IntPtr.Zero;
-                    return true;
-                }
+                Debug.Assert(methodPointer != IntPtr.Zero);
+                dictionaryPointer = IntPtr.Zero;
+                return true;
             }
 
             InstantiatedMethod nonTemplateMethod = method;

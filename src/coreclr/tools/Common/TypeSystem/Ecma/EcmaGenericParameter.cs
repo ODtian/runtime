@@ -21,6 +21,10 @@ namespace Internal.TypeSystem.Ecma
             _handle = handle;
         }
 
+        public override bool RequiresSpecialization => !MetadataReader.GetCustomAttributeHandle(
+            MetadataReader.GetGenericParameter(_handle).GetCustomAttributes(),
+            "System.Runtime.CompilerServices", "ExactGenericParameterAttribute").IsNil;
+
         public GenericParameterHandle Handle
         {
             get

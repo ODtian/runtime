@@ -66,6 +66,8 @@ namespace Internal.TypeSystem
 
     public abstract partial class GenericParameterDesc : TypeDesc
     {
+        public virtual bool RequiresSpecialization => false;
+
         /// <summary>
         /// Gets the name of the generic parameter as defined in the metadata.
         /// </summary>
