@@ -7730,6 +7730,110 @@ namespace System
         int System.IComparable.CompareTo(object? other) { throw null; }
         public override string ToString() { throw null; }
     }
+    public ref partial struct RefValueTuple<T1>
+        where T1 : allows ref struct
+    {
+        public T1 Item1;
+        public RefValueTuple(T1 item1) { throw null; }
+    }
+    public ref partial struct RefValueTuple<T1, T2>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public RefValueTuple(T1 item1, T2 item2) { throw null; }
+    }
+    public ref partial struct RefValueTuple<T1, T2, T3>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public RefValueTuple(T1 item1, T2 item2, T3 item3) { throw null; }
+    }
+    public ref partial struct RefValueTuple<T1, T2, T3, T4>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public RefValueTuple(T1 item1, T2 item2, T3 item3, T4 item4) { throw null; }
+    }
+    public ref partial struct RefValueTuple<T1, T2, T3, T4, T5>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public T5 Item5;
+        public RefValueTuple(T1 item1, T2 item2, T3 item3, T4 item4, T5 item5) { throw null; }
+    }
+    public ref partial struct RefValueTuple<T1, T2, T3, T4, T5, T6>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public T5 Item5;
+        public T6 Item6;
+        public RefValueTuple(T1 item1, T2 item2, T3 item3, T4 item4, T5 item5, T6 item6) { throw null; }
+    }
+    public ref partial struct RefValueTuple<T1, T2, T3, T4, T5, T6, T7>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+        where T7 : allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public T5 Item5;
+        public T6 Item6;
+        public T7 Item7;
+        public RefValueTuple(T1 item1, T2 item2, T3 item3, T4 item4, T5 item5, T6 item6, T7 item7) { throw null; }
+    }
+    public ref partial struct RefValueTuple<T1, T2, T3, T4, T5, T6, T7, TRest>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+        where T7 : allows ref struct
+        where TRest : allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public T5 Item5;
+        public T6 Item6;
+        public T7 Item7;
+        public TRest Rest;
+        public RefValueTuple(T1 item1, T2 item2, T3 item3, T4 item4, T5 item5, T6 item6, T7 item7, TRest rest) { throw null; }
+    }
     public partial struct ValueTuple<T1> : System.Collections.IStructuralComparable, System.Collections.IStructuralEquatable, System.IComparable, System.IComparable<System.ValueTuple<T1>>, System.IEquatable<System.ValueTuple<T1>>, System.Runtime.CompilerServices.ITuple
     {
         public T1 Item1;
@@ -13677,6 +13781,7 @@ namespace System.Reflection
         PreserveSig = 128,
         AggressiveInlining = 256,
         AggressiveOptimization = 512,
+        NonSharedGeneric = 1024,
         InternalCall = 4096,
         Async = 8192,
         MaxMethodImplVal = 65535,
@@ -14895,6 +15000,1117 @@ namespace System.Runtime.CompilerServices
         public InlineArrayAttribute(int length) { }
         public int Length { get { throw null; } }
     }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Interface, Inherited=false)]
+    public sealed partial class InlineCallableAttribute : System.Attribute
+    {
+        public InlineCallableAttribute() { }
+    }
+    public enum RefKind : byte
+    {
+        None = 0,
+        Ref = 1,
+        Out = 2,
+        In = 3,
+        RefReadOnlyParameter = 4,
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Method | System.AttributeTargets.Parameter, Inherited=false, AllowMultiple=false)]
+    public sealed partial class InlineParameterAttribute : System.Attribute
+    {
+        public InlineParameterAttribute() { }
+        public InlineParameterAttribute(System.Runtime.CompilerServices.RefKind refKind) { }
+        public System.Runtime.CompilerServices.RefKind RefKind { get { throw null; } }
+    }
+    public readonly partial struct InlineParameterInfo
+    {
+        private readonly byte _dummyPrimitive;
+        public InlineParameterInfo(System.Runtime.CompilerServices.RefKind refKind) { throw null; }
+        public System.Runtime.CompilerServices.RefKind RefKind { get { throw null; } }
+    }
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public partial interface IInlineParameters
+    {
+        static abstract int Length { get; }
+        static abstract System.Runtime.CompilerServices.InlineParameterInfo Get(int index);
+    }
+    public readonly partial struct InlineParameterList<TCallable> where TCallable : System.Runtime.CompilerServices.IInlineParameters, allows ref struct
+    {
+        public int Length { get { throw null; } }
+        public System.Runtime.CompilerServices.InlineParameterInfo this[int index] { get { throw null; } }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.GenericParameter, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class ExactGenericParameterAttribute : System.Attribute
+    {
+        public ExactGenericParameterAttribute() { }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Interface, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class AssociatedTypeSelfParameterAttribute : System.Attribute
+    {
+        public AssociatedTypeSelfParameterAttribute() { }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Class, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class AssociatedTypeAttribute : System.Attribute
+    {
+        public AssociatedTypeAttribute(string name, int sourceArity, bool isAbstract, int resultFlags = 0) { }
+        public string Name { get { throw null; } }
+        public int SourceArity { get { throw null; } }
+        public bool IsAbstract { get { throw null; } }
+        public int ResultFlags { get { throw null; } }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Method, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class AssociatedTypeBindingAttribute : System.Attribute
+    {
+        public AssociatedTypeBindingAttribute() { }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Method, AllowMultiple=true, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class TypeRuleSignatureAttribute : System.Attribute
+    {
+        public TypeRuleSignatureAttribute(byte kind, int flags) { }
+        public byte Kind { get { throw null; } }
+        public int Flags { get { throw null; } }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Method, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class TypeRuleSourceAttribute : System.Attribute
+    {
+        public TypeRuleSourceAttribute(string helperMethodName) { }
+        public string HelperMethodName { get { throw null; } }
+    }
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct TypeProjection<TReceiver, TDescriptor>
+        where TReceiver : allows ref struct
+        where TDescriptor : allows ref struct
+    {
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Parameter | System.AttributeTargets.ReturnValue | System.AttributeTargets.Field | System.AttributeTargets.Property, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class NullableRefAttribute : System.Attribute
+    {
+        public NullableRefAttribute() { }
+    }
+    public ref partial struct Ref<T> where T : allows ref struct
+    {
+        private object _dummy;
+        public Ref(ref T value) { throw null; }
+        public readonly ref T Value { get { throw null; } }
+        [System.Runtime.CompilerServices.SpecialNameAttribute]
+        public static ref T op_Dereference(scoped ref System.Runtime.CompilerServices.Ref<T> value) { throw null; }
+        [System.Runtime.CompilerServices.SpecialNameAttribute]
+        public static ref readonly T op_DereferenceReadOnly(scoped in System.Runtime.CompilerServices.Ref<T> value) { throw null; }
+    }
+    public ref partial struct ReadOnlyRef<T> where T : allows ref struct
+    {
+        private object _dummy;
+        public ReadOnlyRef(ref readonly T value) { throw null; }
+        public readonly ref readonly T Value { get { throw null; } }
+        [System.Runtime.CompilerServices.SpecialNameAttribute]
+        public static ref readonly T op_DereferenceReadOnly(scoped in System.Runtime.CompilerServices.ReadOnlyRef<T> value) { throw null; }
+    }
+    public ref partial struct NullableRef<T> where T : allows ref struct
+    {
+        private object _dummy;
+        public NullableRef(ref T value) { throw null; }
+        public readonly ref T Value { get { throw null; } }
+        public readonly bool IsNull { get { throw null; } }
+    }
+    public ref partial struct ReadOnlyNullableRef<T> where T : allows ref struct
+    {
+        private object _dummy;
+        public ReadOnlyNullableRef(ref readonly T value) { throw null; }
+        public readonly ref readonly T Value { get { throw null; } }
+        public readonly bool IsNull { get { throw null; } }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.GenericParameter, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class ConstGenericParameterAttribute : System.Attribute
+    {
+        public ConstGenericParameterAttribute(System.Type valueType) { }
+        public System.Type ValueType { get { throw null; } }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Struct, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class InlineArrayConstAttribute : System.Attribute
+    {
+        public InlineArrayConstAttribute(int genericParameterIndex) { }
+        public int GenericParameterIndex { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public partial interface IConstUInt64
+    {
+        static abstract ulong RawValue { get; }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public partial interface IConstNegative
+    {
+        static abstract ulong Magnitude { get; }
+    }
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public partial interface IConstBool
+    {
+        static abstract bool Value { get; }
+    }
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstBoolFalse : System.Runtime.CompilerServices.IConstBool
+    {
+        public static bool Value { get { throw null; } }
+    }
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstBoolTrue : System.Runtime.CompilerServices.IConstBool
+    {
+        public static bool Value { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHex0 : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHex1 : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHex2 : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHex3 : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHex4 : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHex5 : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHex6 : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHex7 : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHex8 : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHex9 : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHexA : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHexB : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHexC : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHexD : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHexE : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstHexF : System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstCat<THigh, TLow> : System.Runtime.CompilerServices.IConstUInt64
+        where THigh : struct, System.Runtime.CompilerServices.IConstUInt64
+        where TLow : struct, System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong RawValue { get { throw null; } }
+    }
+    [System.CLSCompliantAttribute(false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public readonly partial struct ConstNeg<TMag> : System.Runtime.CompilerServices.IConstNegative
+        where TMag : struct, System.Runtime.CompilerServices.IConstUInt64
+    {
+        public static ulong Magnitude { get { throw null; } }
+    }
+    public static partial class ConstValue
+    {
+        public static T Get<TConst, T>() where TConst : struct { throw null; }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.GenericParameter, AllowMultiple=false, Inherited=false)]
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public sealed partial class TypePackParameterAttribute : System.Attribute
+    {
+        public TypePackParameterAttribute() { }
+    }
+    public partial interface ITypePackVisitor
+    {
+        void Visit<T>(scoped ref T item) where T : allows ref struct;
+    }
+    public partial interface ITypePackReadOnlyVisitor
+    {
+        void Visit<T>(scoped in T item) where T : allows ref struct;
+    }
+    public partial interface ITypePackTypeVisitor
+    {
+        void Visit<T>() where T : allows ref struct;
+    }
+    public partial interface ITypePackIndexedVisitor
+    {
+        void Visit<T>(int ordinal) where T : allows ref struct;
+    }
+    public partial interface ITypePackIndexedValueVisitor
+    {
+        void Visit<T>(int ordinal, scoped ref T item) where T : allows ref struct;
+    }
+    public partial interface ITypePackIndexedReadOnlyVisitor
+    {
+        void Visit<T>(int ordinal, scoped in T item) where T : allows ref struct;
+    }
+    public partial interface ITypePackMapper
+    {
+        TOut Map<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TIn, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TOut>(int ordinal) where TIn : allows ref struct where TOut : allows ref struct;
+    }
+    public partial interface ITypePack<TSelf> where TSelf : allows ref struct
+    {
+        static abstract int Length { get; }
+        static abstract void ForEach<TVisitor>(scoped ref TSelf pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct;
+        static abstract void ForEachReadOnly<TVisitor>(scoped in TSelf pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct;
+        static abstract void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct;
+        static abstract void ForEach<TVisitor>(scoped ref TSelf pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct;
+        static abstract void ForEachReadOnly<TVisitor>(scoped in TSelf pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct;
+        static abstract void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct;
+        static abstract ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref TSelf pack, int ordinal) where TElement : allows ref struct;
+        static abstract ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in TSelf pack, int ordinal) where TElement : allows ref struct;
+        static abstract TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct;
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        static virtual TSelf SelectCreate0() { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        static virtual TSelf SelectCreate1<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        static virtual TSelf SelectCreate2<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        static virtual TSelf SelectCreate3<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        static virtual TSelf SelectCreate4<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        static virtual TSelf SelectCreate5<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource5, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TSource5 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        static virtual TSelf SelectCreate6<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource6, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TSource5 : allows ref struct where TSource6 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        static virtual TSelf SelectCreate7<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource7, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TSource5 : allows ref struct where TSource6 : allows ref struct where TSource7 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        static virtual TSelf SelectCreateRest<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource7, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSourceRest, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TSource5 : allows ref struct where TSource6 : allows ref struct where TSource7 : allows ref struct where TSourceRest : System.Runtime.CompilerServices.ITypePack<TSourceRest>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public readonly partial struct TypePackEmpty : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.TypePackEmpty>
+    {
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePackEmpty pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePackEmpty pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePackEmpty pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePackEmpty pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.TypePackEmpty pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.TypePackEmpty pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.TypePackEmpty SelectCreate0() { throw null; }
+    }
+    public partial struct TypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.TypePack<T1>>
+    {
+        public T1 Item1;
+        public TypePack(T1 item1) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.TypePack<T1> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.TypePack<T1> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.TypePack<T1> SelectCreate1<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public partial struct TypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.TypePack<T1, T2>>
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public TypePack(T1 item1, T2 item2) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.TypePack<T1, T2> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.TypePack<T1, T2> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.TypePack<T1, T2> SelectCreate2<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public partial struct TypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.TypePack<T1, T2, T3>>
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public TypePack(T1 item1, T2 item2, T3 item3) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2, T3> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2, T3> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.TypePack<T1, T2, T3> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.TypePack<T1, T2, T3> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.TypePack<T1, T2, T3> SelectCreate3<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public partial struct TypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4>>
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public TypePack(T1 item1, T2 item2, T3 item3, T4 item4) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4> SelectCreate4<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public partial struct TypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5>>
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public T5 Item5;
+        public TypePack(T1 item1, T2 item2, T3 item3, T4 item4, T5 item5) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5> SelectCreate5<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource5, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TSource5 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public partial struct TypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T6> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6>>
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public T5 Item5;
+        public T6 Item6;
+        public TypePack(T1 item1, T2 item2, T3 item3, T4 item4, T5 item5, T6 item6) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6> SelectCreate6<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource6, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TSource5 : allows ref struct where TSource6 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public partial struct TypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T7> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7>>
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public T5 Item5;
+        public T6 Item6;
+        public T7 Item7;
+        public TypePack(T1 item1, T2 item2, T3 item3, T4 item4, T5 item5, T6 item6, T7 item7) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7> SelectCreate7<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource7, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TSource5 : allows ref struct where TSource6 : allows ref struct where TSource7 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public partial struct TypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T7, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TRest> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7, TRest>>
+        where TRest : System.Runtime.CompilerServices.ITypePack<TRest>
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public T5 Item5;
+        public T6 Item6;
+        public T7 Item7;
+        public TRest Rest;
+        public TypePack(T1 item1, T2 item2, T3 item3, T4 item4, T5 item5, T6 item6, T7 item7, TRest rest) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.TypePack<T1, T2, T3, T4, T5, T6, T7, TRest> SelectCreateRest<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource7, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSourceRest, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TSource5 : allows ref struct where TSource6 : allows ref struct where TSource7 : allows ref struct where TSourceRest : System.Runtime.CompilerServices.ITypePack<TSourceRest>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefTypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefTypePack<T1>>
+        where T1 : allows ref struct
+    {
+        public T1 Item1;
+        public RefTypePack(T1 item1) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefTypePack<T1> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefTypePack<T1> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.RefTypePack<T1> SelectCreate1<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefTypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefTypePack<T1, T2>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public RefTypePack(T1 item1, T2 item2) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefTypePack<T1, T2> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefTypePack<T1, T2> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.RefTypePack<T1, T2> SelectCreate2<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefTypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefTypePack<T1, T2, T3>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public RefTypePack(T1 item1, T2 item2, T3 item3) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.RefTypePack<T1, T2, T3> SelectCreate3<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefTypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public RefTypePack(T1 item1, T2 item2, T3 item3, T4 item4) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4> SelectCreate4<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefTypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public T5 Item5;
+        public RefTypePack(T1 item1, T2 item2, T3 item3, T4 item4, T5 item5) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5> SelectCreate5<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource5, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TSource5 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefTypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T6> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public T5 Item5;
+        public T6 Item6;
+        public RefTypePack(T1 item1, T2 item2, T3 item3, T4 item4, T5 item5, T6 item6) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6> SelectCreate6<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource6, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TSource5 : allows ref struct where TSource6 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefTypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T7> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+        where T7 : allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public T5 Item5;
+        public T6 Item6;
+        public T7 Item7;
+        public RefTypePack(T1 item1, T2 item2, T3 item3, T4 item4, T5 item5, T6 item6, T7 item7) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7> SelectCreate7<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource7, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TSource5 : allows ref struct where TSource6 : allows ref struct where TSource7 : allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefTypePack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T7, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TRest> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7, TRest>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+        where T7 : allows ref struct
+        where TRest : System.Runtime.CompilerServices.ITypePack<TRest>, allows ref struct
+    {
+        public T1 Item1;
+        public T2 Item2;
+        public T3 Item3;
+        public T4 Item4;
+        public T5 Item5;
+        public T6 Item6;
+        public T7 Item7;
+        public TRest Rest;
+        public RefTypePack(T1 item1, T2 item2, T3 item3, T4 item4, T5 item5, T6 item6, T7 item7, TRest rest) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+        [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+        public static System.Runtime.CompilerServices.RefTypePack<T1, T2, T3, T4, T5, T6, T7, TRest> SelectCreateRest<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSource7, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TSourceRest, TMapper>(scoped ref TMapper mapper, int offset) where TSource1 : allows ref struct where TSource2 : allows ref struct where TSource3 : allows ref struct where TSource4 : allows ref struct where TSource5 : allows ref struct where TSource6 : allows ref struct where TSource7 : allows ref struct where TSourceRest : System.Runtime.CompilerServices.ITypePack<TSourceRest>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1>>
+        where T1 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefPack<T1> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefPack<T1> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefPack<T1, T2> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefPack<T1, T2> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2, T3>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public System.Runtime.CompilerServices.Ref<T3> Item3;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2, System.Runtime.CompilerServices.Ref<T3> item3) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefPack<T1, T2, T3> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefPack<T1, T2, T3> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public System.Runtime.CompilerServices.Ref<T3> Item3;
+        public System.Runtime.CompilerServices.Ref<T4> Item4;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2, System.Runtime.CompilerServices.Ref<T3> item3, System.Runtime.CompilerServices.Ref<T4> item4) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public System.Runtime.CompilerServices.Ref<T3> Item3;
+        public System.Runtime.CompilerServices.Ref<T4> Item4;
+        public System.Runtime.CompilerServices.Ref<T5> Item5;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2, System.Runtime.CompilerServices.Ref<T3> item3, System.Runtime.CompilerServices.Ref<T4> item4, System.Runtime.CompilerServices.Ref<T5> item5) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T6> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public System.Runtime.CompilerServices.Ref<T3> Item3;
+        public System.Runtime.CompilerServices.Ref<T4> Item4;
+        public System.Runtime.CompilerServices.Ref<T5> Item5;
+        public System.Runtime.CompilerServices.Ref<T6> Item6;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2, System.Runtime.CompilerServices.Ref<T3> item3, System.Runtime.CompilerServices.Ref<T4> item4, System.Runtime.CompilerServices.Ref<T5> item5, System.Runtime.CompilerServices.Ref<T6> item6) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T7> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+        where T7 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public System.Runtime.CompilerServices.Ref<T3> Item3;
+        public System.Runtime.CompilerServices.Ref<T4> Item4;
+        public System.Runtime.CompilerServices.Ref<T5> Item5;
+        public System.Runtime.CompilerServices.Ref<T6> Item6;
+        public System.Runtime.CompilerServices.Ref<T7> Item7;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2, System.Runtime.CompilerServices.Ref<T3> item3, System.Runtime.CompilerServices.Ref<T4> item4, System.Runtime.CompilerServices.Ref<T5> item5, System.Runtime.CompilerServices.Ref<T6> item6, System.Runtime.CompilerServices.Ref<T7> item7) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct RefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T7, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TRest> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7, TRest>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+        where T7 : allows ref struct
+        where TRest : System.Runtime.CompilerServices.ITypePack<TRest>, allows ref struct
+    {
+        public System.Runtime.CompilerServices.Ref<T1> Item1;
+        public System.Runtime.CompilerServices.Ref<T2> Item2;
+        public System.Runtime.CompilerServices.Ref<T3> Item3;
+        public System.Runtime.CompilerServices.Ref<T4> Item4;
+        public System.Runtime.CompilerServices.Ref<T5> Item5;
+        public System.Runtime.CompilerServices.Ref<T6> Item6;
+        public System.Runtime.CompilerServices.Ref<T7> Item7;
+        public TRest Rest;
+        public RefPack(System.Runtime.CompilerServices.Ref<T1> item1, System.Runtime.CompilerServices.Ref<T2> item2, System.Runtime.CompilerServices.Ref<T3> item3, System.Runtime.CompilerServices.Ref<T4> item4, System.Runtime.CompilerServices.Ref<T5> item5, System.Runtime.CompilerServices.Ref<T6> item6, System.Runtime.CompilerServices.Ref<T7> item7, TRest rest) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.RefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1>>
+        where T1 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.ReadOnlyRefPack<T1> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T3> Item3;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2, System.Runtime.CompilerServices.ReadOnlyRef<T3> item3) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T3> Item3;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T4> Item4;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2, System.Runtime.CompilerServices.ReadOnlyRef<T3> item3, System.Runtime.CompilerServices.ReadOnlyRef<T4> item4) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T3> Item3;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T4> Item4;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T5> Item5;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2, System.Runtime.CompilerServices.ReadOnlyRef<T3> item3, System.Runtime.CompilerServices.ReadOnlyRef<T4> item4, System.Runtime.CompilerServices.ReadOnlyRef<T5> item5) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T6> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T3> Item3;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T4> Item4;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T5> Item5;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T6> Item6;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2, System.Runtime.CompilerServices.ReadOnlyRef<T3> item3, System.Runtime.CompilerServices.ReadOnlyRef<T4> item4, System.Runtime.CompilerServices.ReadOnlyRef<T5> item5, System.Runtime.CompilerServices.ReadOnlyRef<T6> item6) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T7> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+        where T7 : allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T3> Item3;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T4> Item4;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T5> Item5;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T6> Item6;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T7> Item7;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2, System.Runtime.CompilerServices.ReadOnlyRef<T3> item3, System.Runtime.CompilerServices.ReadOnlyRef<T4> item4, System.Runtime.CompilerServices.ReadOnlyRef<T5> item5, System.Runtime.CompilerServices.ReadOnlyRef<T6> item6, System.Runtime.CompilerServices.ReadOnlyRef<T7> item7) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    public ref partial struct ReadOnlyRefPack<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] T1, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T2, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T3, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T4, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T5, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T6, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] T7, [System.Runtime.CompilerServices.ExactGenericParameterAttribute] TRest> : System.Runtime.CompilerServices.ITypePack<System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7, TRest>>
+        where T1 : allows ref struct
+        where T2 : allows ref struct
+        where T3 : allows ref struct
+        where T4 : allows ref struct
+        where T5 : allows ref struct
+        where T6 : allows ref struct
+        where T7 : allows ref struct
+        where TRest : System.Runtime.CompilerServices.ITypePack<TRest>, allows ref struct
+    {
+        public System.Runtime.CompilerServices.ReadOnlyRef<T1> Item1;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T2> Item2;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T3> Item3;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T4> Item4;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T5> Item5;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T6> Item6;
+        public System.Runtime.CompilerServices.ReadOnlyRef<T7> Item7;
+        public TRest Rest;
+        public ReadOnlyRefPack(System.Runtime.CompilerServices.ReadOnlyRef<T1> item1, System.Runtime.CompilerServices.ReadOnlyRef<T2> item2, System.Runtime.CompilerServices.ReadOnlyRef<T3> item3, System.Runtime.CompilerServices.ReadOnlyRef<T4> item4, System.Runtime.CompilerServices.ReadOnlyRef<T5> item5, System.Runtime.CompilerServices.ReadOnlyRef<T6> item6, System.Runtime.CompilerServices.ReadOnlyRef<T7> item7, TRest rest) { throw null; }
+        public static int Length { get { throw null; } }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor) where TVisitor : System.Runtime.CompilerServices.ITypePackTypeVisitor, allows ref struct { }
+        public static void ForEach<TVisitor>(scoped ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedValueVisitor, allows ref struct { }
+        public static void ForEachReadOnly<TVisitor>(scoped in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedReadOnlyVisitor, allows ref struct { }
+        public static void ForEachType<TVisitor>(scoped ref TVisitor visitor, int offset) where TVisitor : System.Runtime.CompilerServices.ITypePackIndexedVisitor, allows ref struct { }
+        public static ref TElement ElementRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(ref System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static ref readonly TElement ElementReadOnlyRef<[System.Runtime.CompilerServices.ExactGenericParameterAttribute] TElement>(in System.Runtime.CompilerServices.ReadOnlyRefPack<T1, T2, T3, T4, T5, T6, T7, TRest> pack, int ordinal) where TElement : allows ref struct { throw null; }
+        public static TResult Select<TResult, TMapper>(scoped ref TMapper mapper, int offset) where TResult : System.Runtime.CompilerServices.ITypePack<TResult>, allows ref struct where TMapper : System.Runtime.CompilerServices.ITypePackMapper, allows ref struct { throw null; }
+    }
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public partial interface IScopedExtensionWitness<TSelf> where TSelf : allows ref struct
+    {
+        static abstract TSelf Create<TReceiver>(ref TReceiver receiver) where TReceiver : allows ref struct;
+    }
+    [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
+    public static partial class ScopedExtensionDispatch
+    {
+        public static ref TWitness Bind<TReceiver, TWitness>(ref TReceiver receiver, ref TWitness storage)
+            where TReceiver : allows ref struct
+            where TWitness : allows ref struct { throw null; }
+        public static ref TTarget BindReference<TReceiver, TTarget>(ref TReceiver receiver)
+            where TReceiver : allows ref struct
+            where TTarget : allows ref struct { throw null; }
+        public static TTarget BindValue<TReceiver, TTarget>(ref TReceiver receiver)
+            where TReceiver : allows ref struct
+            where TTarget : allows ref struct { throw null; }
+    }
     public partial interface INotifyCompletion
     {
         void OnCompleted(System.Action continuation);
@@ -15011,6 +16227,7 @@ namespace System.Runtime.CompilerServices
         PreserveSig = 128,
         AggressiveInlining = 256,
         AggressiveOptimization = 512,
+        NonSharedGeneric = 1024,
         Async = 8192,
         InternalCall = 4096,
     }
@@ -15198,7 +16415,7 @@ namespace System.Runtime.CompilerServices
         [System.ObsoleteAttribute("This API supports obsolete formatter-based serialization. It should not be called or extended by application code.", DiagnosticId="SYSLIB0051", UrlFormat="https://aka.ms/dotnet-warnings/{0}")]
         public override void GetObjectData(System.Runtime.Serialization.SerializationInfo info, System.Runtime.Serialization.StreamingContext context) { }
     }
-    [System.AttributeUsageAttribute(System.AttributeTargets.Parameter, Inherited=false)]
+    [System.AttributeUsageAttribute(System.AttributeTargets.Parameter | System.AttributeTargets.Field, Inherited=false)]
     [System.ComponentModel.EditorBrowsableAttribute(System.ComponentModel.EditorBrowsableState.Never)]
     public sealed partial class ScopedRefAttribute : System.Attribute
     {

@@ -8,6 +8,7 @@
 
 
 #include "common.h"
+#include "associatedtype.h"
 
 #include "siginfo.hpp"
 #include "clsload.hpp"
@@ -1468,7 +1469,22 @@ TypeHandle SigPointer::GetTypeHandleThrowing(
 
             bool handlingRecursiveGenericFieldScenario = false;
             SigPointer     psigCopy = psig;
+#ifndef DACCESS_COMPILE
+            const bool isTypeProjection = (ntypars == 2 && !genericType.IsTypeDesc() &&
+                pGenericTypeModule->IsSystem() &&
+                tkGenericType == AssociatedType::GetTypeProjectionToken(pGenericTypeModule));
+#else
+            const bool isTypeProjection = false;
+#endif
 
+#ifndef DACCESS_COMPILE
+            const uint64_t preserveArgs = dropGenericArgumentLevel && level == CLASS_LOAD_APPROXPARENTS &&
+                !isTypeProjection && fLoadTypes == ClassLoader::LoadTypes && pZapSigContext == nullptr
+                ? AssociatedType::GetExactGenericParamMask(pGenericTypeModule, tkGenericType)
+                : 0;
+#else
+            const uint64_t preserveArgs = 0;
+#endif
             // For the recursive field handling system, we instantiate over __Canon first, then over Byte and if the
             // types end up with the same GC layout, we can use the __Canon variant to replace instantiations over the specified type
             for (int iRecursiveGenericFieldHandlingPass = 0; handlingRecursiveGenericFieldScenario || iRecursiveGenericFieldHandlingPass == 0 ; iRecursiveGenericFieldHandlingPass++)
@@ -1479,8 +1495,20 @@ TypeHandle SigPointer::GetTypeHandleThrowing(
                     ClassLoadLevel argLevel = level;
                     TypeHandle typeHnd = TypeHandle();
                     BOOL argDrop = FALSE;
+                    bool preserve = i < 64 && (preserveArgs & (uint64_t(1) << i)) != 0;
+#ifndef DACCESS_COMPILE
+                    // A projection can affect field layout, not just code. Load the
+                    // whole marked argument now unless that would recurse into a
+                    // type still under construction (e.g. Node : Base<Node>).
+                    if (preserve)
+                    {
+                        bool recursive = false;
+                        ClassLoader::ScanGenericArgument(pOrigModule, psig, &recursive);
+                        preserve = !recursive;
+                    }
+#endif
 
-                    if (dropGenericArgumentLevel)
+                    if (dropGenericArgumentLevel && !isTypeProjection && !preserve)
                     {
                         if (level == CLASS_LOAD_APPROXPARENTS)
                         {
@@ -1586,7 +1614,7 @@ TypeHandle SigPointer::GetTypeHandleThrowing(
                                                             pSubst,
                                                             pZapSigContext,
                                                             NULL,
-                                                            pRecursiveFieldGenericHandling);
+                                                            argDrop ? pRecursiveFieldGenericHandling : nullptr);
                         if (typeHnd.IsNull())
                         {
                             // Indicate failure by setting thisinst to NULL
@@ -1594,7 +1622,7 @@ TypeHandle SigPointer::GetTypeHandleThrowing(
                             break;
                         }
 
-                        if (dropGenericArgumentLevel && level == CLASS_LOAD_APPROXPARENTS)
+                        if (dropGenericArgumentLevel && !isTypeProjection && !preserve && level == CLASS_LOAD_APPROXPARENTS)
                         {
                             typeHnd = ClassLoader::CanonicalizeGenericArg(typeHnd);
                         }
@@ -1611,6 +1639,18 @@ TypeHandle SigPointer::GetTypeHandleThrowing(
                 }
 
                 Instantiation genericLoadInst(thisinst, ntypars);
+
+#ifndef DACCESS_COMPILE
+                if (isTypeProjection)
+                {
+                    TypeHandle resolved = AssociatedType::TryResolveProjectionThrowing(thisinst[0], thisinst[1], level, fLoadTypes);
+                    if (!resolved.IsNull())
+                    {
+                        thRet = resolved;
+                        break;
+                    }
+                }
+#endif
 
                 if (ClassLoader::EligibleForSpecialMarkerTypeUsage(genericLoadInst, pMTInterfaceMapOwner))
                 {
@@ -2681,6 +2721,9 @@ mdTypeRef SigPointer::PeekValueTypeTokenClosed(Module *pModule, const SigTypeCon
             if (FAILED(sp.GetToken(&token)))
                 return mdTokenNil;
 
+            if (AssociatedType::IsTypeProjectionToken(pModule, token))
+                return mdTokenNil;
+
             return token;
         }
     case ELEMENT_TYPE_VAR :
@@ -2710,6 +2753,9 @@ mdTypeRef SigPointer::PeekValueTypeTokenClosed(Module *pModule, const SigTypeCon
                 return mdTokenNil;
 
             if (FAILED(sp.GetToken(&token)))
+                return mdTokenNil;
+
+            if (AssociatedType::IsTypeProjectionToken(pModule, token))
                 return mdTokenNil;
 
             return token;
@@ -3822,6 +3868,9 @@ MetaSig::CompareElementType(
         IfFailThrow(inst.SkipExactlyOne());
         PCCOR_SIGNATURE pEndSig3 = inst.GetPtr();
 
+        CompareState nextState = *state;
+        nextState.MethodArgSubst2 = pSubst2->GetMethodArgSubst();
+
         return CompareElementType(
             pSig1,
             pSig3,
@@ -3831,7 +3880,7 @@ MetaSig::CompareElementType(
             pSubst2->GetModule(),
             pSubst1,
             pSubst2->GetNext(),
-            state);
+            &nextState);
     }
 
     if ((*pSig1 == ELEMENT_TYPE_VAR) && (pSubst1 != NULL) && !pSubst1->GetInst().IsNull())
@@ -3849,6 +3898,9 @@ MetaSig::CompareElementType(
         IfFailThrow(inst.SkipExactlyOne());
         PCCOR_SIGNATURE pEndSig3 = inst.GetPtr();
 
+        CompareState nextState = *state;
+        nextState.MethodArgSubst1 = pSubst1->GetMethodArgSubst();
+
         return CompareElementType(
             pSig3,
             pSig2,
@@ -3858,7 +3910,7 @@ MetaSig::CompareElementType(
             pModule2,
             pSubst1->GetNext(),
             pSubst2,
-            state);
+            &nextState);
     }
 
     // Consume custom modifiers if they are being ignored.
@@ -3867,6 +3919,80 @@ MetaSig::CompareElementType(
         ConsumeCustomModifiers(pSig1, pEndSig1);
         ConsumeCustomModifiers(pSig2, pEndSig2);
     }
+
+#ifndef DACCESS_COMPILE
+    if (pSig2 < pEndSig2 && *pSig2 == ELEMENT_TYPE_MVAR && state->MethodArgSubst2 != nullptr)
+    {
+        pSig2++;
+        DWORD index;
+        IfFailThrow(CorSigUncompressData_EndPtr(pSig2, pEndSig2, &index));
+        if (index >= state->MethodArgSubst2->count)
+            return FALSE;
+        PCCOR_SIGNATURE pSig3 = state->MethodArgSubst2->pArgStarts[index];
+        PCCOR_SIGNATURE pEndSig3 = state->MethodArgSubst2->pArgEnds[index];
+        ModuleBase* pArgMod = state->MethodArgSubst2->pArgModules != nullptr
+            ? state->MethodArgSubst2->pArgModules[index]
+            : state->MethodArgSubst2->pModule;
+        const Substitution* pArgSubst = state->MethodArgSubst2->pArgSubsts != nullptr
+            ? state->MethodArgSubst2->pArgSubsts[index]
+            : state->MethodArgSubst2->pSubst;
+        CompareState nextState = *state;
+        nextState.MethodArgSubst2 = state->MethodArgSubst2->pArgParentMethodSubsts != nullptr
+            ? state->MethodArgSubst2->pArgParentMethodSubsts[index]
+            : state->MethodArgSubst2->pParentMethodSubst;
+        return CompareElementType(
+            pSig1, pSig3, pEndSig1, pEndSig3,
+            pModule1, pArgMod,
+            pSubst1, pArgSubst,
+            &nextState);
+    }
+
+    if (pSig1 < pEndSig1 && *pSig1 == ELEMENT_TYPE_MVAR && state->MethodArgSubst1 != nullptr)
+    {
+        pSig1++;
+        DWORD index;
+        IfFailThrow(CorSigUncompressData_EndPtr(pSig1, pEndSig1, &index));
+        if (index >= state->MethodArgSubst1->count)
+            return FALSE;
+        PCCOR_SIGNATURE pSig3 = state->MethodArgSubst1->pArgStarts[index];
+        PCCOR_SIGNATURE pEndSig3 = state->MethodArgSubst1->pArgEnds[index];
+        ModuleBase* pArgMod = state->MethodArgSubst1->pArgModules != nullptr
+            ? state->MethodArgSubst1->pArgModules[index]
+            : state->MethodArgSubst1->pModule;
+        const Substitution* pArgSubst = state->MethodArgSubst1->pArgSubsts != nullptr
+            ? state->MethodArgSubst1->pArgSubsts[index]
+            : state->MethodArgSubst1->pSubst;
+        CompareState nextState = *state;
+        nextState.MethodArgSubst1 = state->MethodArgSubst1->pArgParentMethodSubsts != nullptr
+            ? state->MethodArgSubst1->pArgParentMethodSubsts[index]
+            : state->MethodArgSubst1->pParentMethodSubst;
+        return CompareElementType(
+            pSig3, pSig2, pEndSig3, pEndSig2,
+            pArgMod, pModule2,
+            pArgSubst, pSubst2,
+            &nextState);
+    }
+
+    if (pSig1 < pEndSig1 && *pSig1 == ELEMENT_TYPE_GENERICINST && AssociatedType::IsTypeProjectionSig(pModule1, pSig1, pEndSig1))
+    {
+        bool handled = false;
+        BOOL matched = AssociatedType::CompareTypeProjection(
+            pSig1, pEndSig1, pModule1, pSubst1, state->MethodArgSubst1, true,
+            pSig2, pEndSig2, pModule2, pSubst2, state, &handled);
+        if (handled)
+            return matched;
+    }
+
+    if (pSig2 < pEndSig2 && *pSig2 == ELEMENT_TYPE_GENERICINST && AssociatedType::IsTypeProjectionSig(pModule2, pSig2, pEndSig2))
+    {
+        bool handled = false;
+        BOOL matched = AssociatedType::CompareTypeProjection(
+            pSig2, pEndSig2, pModule2, pSubst2, state->MethodArgSubst2, false,
+            pSig1, pEndSig1, pModule1, pSubst1, state, &handled);
+        if (handled)
+            return matched;
+    }
+#endif
 
     CorElementType Type1 = ELEMENT_TYPE_MAX; // initialize to illegal
     CorElementType Type2 = ELEMENT_TYPE_MAX; // initialize to illegal
@@ -4438,6 +4564,8 @@ MetaSig::CompareTypeDefsUnderSubstitutions(
         PCCOR_SIGNATURE endInst2ptr = inst2.GetPtr();
         TokenPairList visited{ pVisited };
         CompareState state{ &visited };
+        state.MethodArgSubst1 = pSubst1->GetMethodArgSubst();
+        state.MethodArgSubst2 = pSubst2->GetMethodArgSubst();
         if (!CompareElementType(
                 startInst1,
                 startInst2,
@@ -5518,6 +5646,7 @@ Substitution::Substitution(
 
     m_pModule = pModule;
     m_pNext = pNext;
+    m_pMethodArgSubst = NULL;
 
     if (IsNilToken(parentTypeDefOrRefOrSpec) ||
         (TypeFromToken(parentTypeDefOrRefOrSpec) != mdtTypeSpec))
@@ -5575,7 +5704,7 @@ Substitution::CopyToArray(
         CONSISTENCY_CHECK(CheckPointer(pChain->GetModule()));
 
         Substitution * pNext = (pChain->GetNext() != NULL) ? &pTarget[i + 1] : NULL;
-        pTarget[i++] = Substitution(pChain->GetModule(), pChain->GetInst(), pNext);
+        pTarget[i++] = Substitution(pChain->GetModule(), pChain->GetInst(), pNext, pChain->GetMethodArgSubst());
     }
 }
 

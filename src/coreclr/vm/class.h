@@ -643,6 +643,10 @@ class EEClassOptionalFields
     // If NULL, this type has no type parameters that are co/contravariant
     PTR_BYTE m_pVarianceInfo;
 
+    // On a generic definition only: parameters used in non-shareable positions
+    // of its base type, including those inherited through intermediate classes.
+    uint64_t m_inheritedGenericMask;
+
     //
     // COM RELATED FIELDS.
     //
@@ -1154,6 +1158,30 @@ public:
     }
 #endif // FEATURE_COMINTEROP
 
+    uint64_t GetInheritedGenericMask()
+    {
+        LIMITED_METHOD_CONTRACT;
+        return HasOptionalFields() ? GetOptionalFields()->m_inheritedGenericMask : 0;
+    }
+
+    void SetInheritedGenericMask(uint64_t mask)
+    {
+        LIMITED_METHOD_CONTRACT;
+        GetOptionalFields()->m_inheritedGenericMask = mask;
+    }
+
+    bool NeedsParentSlotBinding()
+    {
+        LIMITED_METHOD_CONTRACT;
+        return (m_VMFlags & VMFLAG_BIND_PARENT_SLOTS) != 0;
+    }
+
+    void SetNeedsParentSlotBinding()
+    {
+        LIMITED_METHOD_CONTRACT;
+        m_VMFlags |= VMFLAG_BIND_PARENT_SLOTS;
+    }
+
     inline void SetHasVTableMethodImpl()
     {
         LIMITED_METHOD_CONTRACT;
@@ -1624,7 +1652,8 @@ public:
         VMFLAG_ENC_STATIC_FIELDS               = 0x00000004,
 #endif // FEATURE_METADATA_UPDATER
 
-        // VMFLAG_UNUSED                       = 0x00000018,
+        VMFLAG_BIND_PARENT_SLOTS               = 0x00000008, // Approximate parent may have different code from the actual parent.
+        // VMFLAG_UNUSED                       = 0x00000010,
 
         VMFLAG_FIXED_ADDRESS_VT_STATICS        = 0x00000020, // Value type Statics in this class will be pinned
         VMFLAG_HASLAYOUT                       = 0x00000040,

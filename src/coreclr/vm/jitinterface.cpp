@@ -6,6 +6,9 @@
 // ===========================================================================
 
 #include "common.h"
+#include "associatedtype.h"
+#include "constgeneric.h"
+#include "stubgen.h"
 #include <inttypes.h>
 #include "jitinterface.h"
 #include "codeman.h"
@@ -425,12 +428,12 @@ enum ConvToJitSigFlags : int
 // localSig     - Is it a local variables declaration, or a method signature (with return type, etc).
 // contextType  - The type with any instantiaton information
 //
-static void ConvToJitSig(
+void CEEInfo::ConvToJitSig(
     SigPointer            sig,
     CORINFO_MODULE_HANDLE scopeHnd,
     mdToken               token,
     SigTypeContext*       typeContext,
-    ConvToJitSigFlags     flags,
+    int                   flags,
     CORINFO_SIG_INFO *    sigRet)
 {
     CONTRACTL {
@@ -446,6 +449,28 @@ static void ConvToJitSig(
     static_assert(CORINFO_CALLCONV_HASTHIS == (CorInfoCallConv) IMAGE_CEE_CS_CALLCONV_HASTHIS);
 
     sig.GetSignature(&sigRet->pSig, &sigRet->cbSig);
+#ifndef DACCESS_COMPILE
+    if (sigRet->pSig != nullptr && sigRet->cbSig != 0 && scopeHnd != NULL && !IsDynamicScope(scopeHnd))
+    {
+        Module* pSigModule = GetModule(scopeHnd);
+        bool isLocalSig = (flags & CONV_TO_JITSIG_FLAGS_LOCALSIG) != 0;
+        if (AssociatedType::SignatureContainsTypeProjection(pSigModule, sig, isLocalSig))
+        {
+            SigBuilder builder;
+            AssociatedType::NormalizeJitSignature(pSigModule, sig, typeContext, isLocalSig, &builder);
+            DWORD length = 0;
+            const void* bytes = builder.GetSignature(&length);
+            NewArrayHolder<BYTE> copy(new BYTE[length]);
+            memcpy(copy.GetValue(), bytes, length);
+            if (m_pNormalizedSignatures == nullptr)
+                m_pNormalizedSignatures = new SArray<BYTE*>();
+            m_pNormalizedSignatures->Append(copy.GetValue());
+            sig = SigPointer(copy.GetValue(), length);
+            copy.SuppressRelease();
+            sig.GetSignature(&sigRet->pSig, &sigRet->cbSig);
+        }
+    }
+#endif
     sigRet->methodSignature = 0;
     sigRet->retTypeClass = 0;
     sigRet->retTypeSigClass = 0;
@@ -1562,7 +1587,12 @@ void CEEInfo::getFieldInfo (CORINFO_RESOLVED_TOKEN * pResolvedToken,
             SigPointer sigptr(pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec);
 
             Module* targetModule = GetModule(pResolvedToken->tokenScope);
-            fieldTypeForSecurity = sigptr.GetTypeHandleThrowing(targetModule, &typeContext);
+            const ClassLoadLevel securityLoadLevel =
+                (AssociatedType::CallerMethodDefersOpenConstraintChecks(pCallerForSecurity) ||
+                 AssociatedType::TypeSigContainsTypeProjection(targetModule, pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec))
+                    ? CLASS_DEPENDENCIES_LOADED
+                    : CLASS_LOADED;
+            fieldTypeForSecurity = sigptr.GetTypeHandleThrowing(targetModule, &typeContext, ClassLoader::LoadTypes, securityLoadLevel);
 
             // typeHnd can be a variable type
             if (fieldTypeForSecurity.GetMethodTable() == NULL)
@@ -4904,7 +4934,13 @@ CorInfoIsAccessAllowedResult CEEInfo::canAccessClass(
         SigTypeContext::InitTypeContext(pCallerForSecurity, &typeContext);
 
         SigPointer sigptr(pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec);
-        pCalleeForSecurity = sigptr.GetTypeHandleThrowing(GetModule(pResolvedToken->tokenScope), &typeContext);
+        Module* targetModule = GetModule(pResolvedToken->tokenScope);
+        const ClassLoadLevel securityLoadLevel =
+            (AssociatedType::CallerMethodDefersOpenConstraintChecks(pCallerForSecurity) ||
+             AssociatedType::TypeSigContainsTypeProjection(targetModule, pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec))
+                ? CLASS_DEPENDENCIES_LOADED
+                : CLASS_LOADED;
+        pCalleeForSecurity = sigptr.GetTypeHandleThrowing(targetModule, &typeContext, ClassLoader::LoadTypes, securityLoadLevel);
     }
 
     while (pCalleeForSecurity.HasTypeParam())
@@ -4965,11 +5001,11 @@ CorInfoIsAccessAllowedResult CEEInfo::canAccessClass(
 // Obtain (representative) instantiation information from ftnHnd's owner class
 //@GENERICSVER: added explicit owner parameter
 // Internal version without JIT-EE transition
-static void getMethodSigInternal(
+void CEEInfo::getMethodSigInternal(
     CORINFO_METHOD_HANDLE ftnHnd,
     CORINFO_SIG_INFO *    sigRet,
     CORINFO_CLASS_HANDLE  owner,
-    SignatureKind signatureKind)
+    int                   signatureKind)
 {
     STANDARD_VM_CONTRACT;
 
@@ -5175,6 +5211,26 @@ void CEEInfo::getCallInfo(
         else if (!fIsStaticVirtualMethod)
         {
             pResult->thisTransform = CORINFO_DEREF_THIS;
+
+            if (!constrainedType.IsTypeDesc() &&
+                !constrainedType.IsValueType() &&
+                !constrainedType.IsInterface() &&
+                !constrainedType.IsSharedByGenericInstantiations() &&
+                constrainedType.AsMethodTable()->IsSealed() &&
+                pMD->GetMethodTable()->IsInterface() &&
+                !pMD->HasMethodInstantiation() &&
+                !exactType.IsTypeDesc() &&
+                !exactType.IsSharedByGenericInstantiations())
+            {
+                MethodTable* pObjMT = constrainedType.AsMethodTable();
+                MethodDesc* pDevirtMD = pObjMT->GetMethodDescForInterfaceMethod(exactType, pMD, FALSE /* throwOnConflict */);
+                if (pDevirtMD != NULL && !pDevirtMD->IsInterface() && !pDevirtMD->IsAbstract())
+                {
+                    pMDAfterConstraintResolution = pDevirtMD;
+                    fResolvedConstraint = TRUE;
+                    exactType = constrainedType;
+                }
+            }
         }
         else
         {
@@ -5257,6 +5313,10 @@ void CEEInfo::getCallInfo(
     if ((!fIsStaticVirtualMethod && !(flags & CORINFO_CALLINFO_CALLVIRT)) || fResolvedConstraint)
     {
         directCall = true;
+        if (fResolvedConstraint && pResult->thisTransform == CORINFO_DEREF_THIS)
+        {
+            resolvedCallVirt = true;
+        }
     }
     else
     {
@@ -5314,8 +5374,42 @@ void CEEInfo::getCallInfo(
             allowInstParam = FALSE;
         }
 
+        // If a shared-code call target involves [ExactGenericParameter], concrete runtime
+        // instantiations can be unshared (no class/method dictionary). Dispatch via a runtime
+        // code pointer lookup (MethodEntrySlot) instead of passing an unshared handle to shared code.
+        if (pResult->exactContextNeedsRuntimeLookup && !fIsStaticVirtualMethod && !pTargetMD->IsArray() && !pTargetMD->IsNoMetadata())
+        {
+            bool involvesExact =
+                AssociatedType::TypeHandleInvolvesExactGenericParam(exactType) ||
+                (pTargetMD->HasMethodInstantiation() &&
+                    (AssociatedType::GetExactGenericParamMask(pTargetMD->GetModule(), pTargetMD->GetMemberDef()) != 0 ||
+                     AssociatedType::InstantiationInvolvesExactGenericParam(pTargetMD->GetMethodInstantiation())));
+            if (involvesExact)
+            {
+                allowInstParam = FALSE;
+                fForceUseRuntimeLookup = TRUE;
+            }
+        }
+
+        // Specialize non-virtual IL methods marked NonSharedGeneric when the exact declaring type is known.
+        if (!exactType.IsTypeDesc() &&
+            !exactType.IsSharedByGenericInstantiations() &&
+            !exactType.AsMethodTable()->IsCanonicalMethodTable() &&
+            exactType.AsMethodTable()->GetCanonicalMethodTable()->IsSharedByGenericInstantiations() &&
+            !pTargetMD->HasMethodInstantiation() &&
+            pTargetMD->IsIL() && !pTargetMD->IsNoMetadata() &&
+            (!pTargetMD->IsVirtual() || (pTargetMD->IsStatic() && !pTargetMD->IsInterface())) &&
+            !pTargetMD->IsAbstract() &&
+            IsMiNonSharedGeneric(pTargetMD->GetImplAttrs()))
+        {
+            pTargetMD = MethodDesc::FindOrCreateAssociatedMethodDesc(pTargetMD,
+                exactType.AsMethodTable(),
+                FALSE /* forceBoxedEntryPoint */,
+                Instantiation(),
+                FALSE /* allowInstParam */);
+        }
         // Create instantiating stub if necessary
-        if (!allowInstParam && pTargetMD->RequiresInstArg())
+        else if (!allowInstParam && pTargetMD->RequiresInstArg())
         {
             pTargetMD = MethodDesc::FindOrCreateAssociatedMethodDesc(pTargetMD,
                 exactType.AsMethodTable(),
@@ -5455,6 +5549,10 @@ void CEEInfo::getCallInfo(
         MethodDesc * pCalleeForSecurity = pMD;
 
         MethodDesc * pCallerForSecurity = GetMethodForSecurity(callerHandle); //Should this be the open MD?
+        CQuickBytes qbSecurityMethodArgs;
+        TypeHandle *securityMethodArgs = NULL;
+        uint32_t nSecurityMethodArgs = 0;
+        bool checkDeferredMethodArgs = false;
 
         if (pCallerForSecurity->HasClassOrMethodInstantiation())
         {
@@ -5463,6 +5561,15 @@ void CEEInfo::getCallInfo(
             SigTypeContext typeContext;
             SigTypeContext::InitTypeContext(pCallerForSecurity, &typeContext);
             _ASSERTE(!typeContext.IsEmpty());
+
+            Module* targetScopeModule = GetModule(pResolvedToken->tokenScope);
+            const bool deferOpenConstraints =
+                AssociatedType::CallerMethodDefersOpenConstraintChecks(pCallerForSecurity) ||
+                (pResolvedToken->pTypeSpec != NULL &&
+                 AssociatedType::TypeSigContainsTypeProjection(targetScopeModule, pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec)) ||
+                (pResolvedToken->pMethodSpec != NULL &&
+                 AssociatedType::MethodSpecContainsTypeProjection(targetScopeModule, pResolvedToken->pMethodSpec, pResolvedToken->cbMethodSpec));
+            const ClassLoadLevel securityLoadLevel = deferOpenConstraints ? CLASS_DEPENDENCIES_LOADED : CLASS_LOADED;
 
             //If the caller is generic, load the open type and resolve the token again.  Use that for the access
             //checks.  If we don't do this then we can't tell the difference between:
@@ -5474,7 +5581,8 @@ void CEEInfo::getCallInfo(
             if (pResolvedToken->pTypeSpec != NULL)
             {
                 SigPointer sigptr(pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec);
-                calleeTypeForSecurity = sigptr.GetTypeHandleThrowing(GetModule(pResolvedToken->tokenScope), &typeContext);
+                calleeTypeForSecurity = sigptr.GetTypeHandleThrowing(
+                    GetModule(pResolvedToken->tokenScope), &typeContext, ClassLoader::LoadTypes, securityLoadLevel);
 
                 // typeHnd can be a variable type
                 if (calleeTypeForSecurity.GetMethodTable() == NULL)
@@ -5492,7 +5600,6 @@ void CEEInfo::getCallInfo(
             else if (pResolvedToken->pMethodSpec != NULL)
             {
                 uint32_t nGenericMethodArgs = 0;
-                CQuickBytes qbGenericMethodArgs;
                 TypeHandle *genericMethodArgs = NULL;
 
                 SigPointer sp(pResolvedToken->pMethodSpec, pResolvedToken->cbMethodSpec);
@@ -5511,20 +5618,44 @@ void CEEInfo::getCallInfo(
                     COMPlusThrowHR(COR_E_OVERFLOW);
                 }
 
-                genericMethodArgs = reinterpret_cast<TypeHandle *>(qbGenericMethodArgs.AllocThrows(cbAllocSize));
+                genericMethodArgs = reinterpret_cast<TypeHandle *>(qbSecurityMethodArgs.AllocThrows(cbAllocSize));
 
                 for (uint32_t i = 0; i < nGenericMethodArgs; i++)
                 {
-                    genericMethodArgs[i] = sp.GetTypeHandleThrowing(GetModule(pResolvedToken->tokenScope), &typeContext);
+                    genericMethodArgs[i] = sp.GetTypeHandleThrowing(
+                        GetModule(pResolvedToken->tokenScope), &typeContext, ClassLoader::LoadTypes, securityLoadLevel);
                     _ASSERTE (!genericMethodArgs[i].IsNull());
                     IfFailThrow(sp.SkipExactlyOne());
                 }
 
-                pCalleeForSecurity = MethodDesc::FindOrCreateAssociatedMethodDesc(pMD, calleeTypeForSecurity.GetMethodTable(), FALSE, Instantiation(genericMethodArgs, nGenericMethodArgs), FALSE);
+                if (deferOpenConstraints &&
+                    (MethodTable::ComputeContainsGenericVariables(Instantiation(genericMethodArgs, nGenericMethodArgs)) ||
+                     calleeTypeForSecurity.ContainsGenericVariables()))
+                {
+                    // Concrete instantiation constraints were already verified during token resolution.
+                    // Avoid building an open InstantiatedMethodDesc (which re-checks constraints against
+                    // unconstrained TypeVars); verify declaring-type/member visibility via CanAccess and
+                    // check each method type argument's accessibility explicitly below.
+                    pCalleeForSecurity = pMD->LoadTypicalMethodDefinition();
+                    securityMethodArgs = genericMethodArgs;
+                    nSecurityMethodArgs = nGenericMethodArgs;
+                    checkDeferredMethodArgs = true;
+                }
+                else
+                {
+                    pCalleeForSecurity = MethodDesc::FindOrCreateAssociatedMethodDesc(pMD, calleeTypeForSecurity.GetMethodTable(), FALSE, Instantiation(genericMethodArgs, nGenericMethodArgs), FALSE);
+                }
             }
             else if (pResolvedToken->pTypeSpec != NULL)
             {
-                pCalleeForSecurity = MethodDesc::FindOrCreateAssociatedMethodDesc(pMD, calleeTypeForSecurity.GetMethodTable(), FALSE, Instantiation(), TRUE);
+                if (deferOpenConstraints && calleeTypeForSecurity.ContainsGenericVariables())
+                {
+                    pCalleeForSecurity = pMD->LoadTypicalMethodDefinition();
+                }
+                else
+                {
+                    pCalleeForSecurity = MethodDesc::FindOrCreateAssociatedMethodDesc(pMD, calleeTypeForSecurity.GetMethodTable(), FALSE, Instantiation(), TRUE);
+                }
             }
         }
 
@@ -5563,6 +5694,26 @@ void CEEInfo::getCallInfo(
                                                      pCalleeForSecurity,
                                                      accessCheckOptions
                                                     );
+
+            if (canAccessMethod && checkDeferredMethodArgs)
+            {
+                for (uint32_t i = 0; i < nSecurityMethodArgs; i++)
+                {
+                    TypeHandle thArg = securityMethodArgs[i];
+                    MethodTable* pArgMT = thArg.GetMethodTableOfRootTypeParam();
+                    if (pArgMT == NULL)
+                        continue;
+
+                    if (!ClassLoader::CanAccessClass(&accessContext,
+                                                     pArgMT,
+                                                     thArg.GetAssembly(),
+                                                     accessCheckOptions))
+                    {
+                        canAccessMethod = FALSE;
+                        break;
+                    }
+                }
+            }
 
             // If we were allowed access to the exact method, but it is on a type that has a type parameter
             // (for instance an array), we need to ensure that we also have access to the type parameter.
@@ -7589,6 +7740,205 @@ static bool getILIntrinsicImplementationForActivator(MethodDesc* ftn,
     return true;
 }
 
+static bool getILIntrinsicImplementationForScopedExtensionDispatch(
+    MethodDesc* method, CORINFO_METHOD_INFO* info, SigPointer* localSig)
+{
+    STANDARD_VM_CONTRACT;
+
+    if (!method->HasMethodInstantiation())
+        return false;
+
+    mdMethodDef memberDef = method->GetMemberDef();
+    Instantiation args = method->GetMethodInstantiation();
+    if (args.GetNumArgs() != 2)
+        return false;
+
+    MethodDesc* body = NULL;
+    if (memberDef == CoreLibBinder::GetMethod(METHOD__SCOPED_EXTENSION_DISPATCH__BIND)->GetMemberDef())
+    {
+        TypeHandle witness = args[1];
+        if (witness == args[0] || !witness.IsValueType())
+            return false;
+
+        MethodTable* witnessInterface = CoreLibBinder::GetClass(CLASS__SCOPED_EXTENSION_WITNESS);
+        TypeHandle witnessInterfaceInst = ClassLoader::LoadGenericInstantiationThrowing(
+            witnessInterface->GetModule(), witnessInterface->GetCl(), Instantiation(&witness, 1));
+        if (!witness.AsMethodTable()->CanCastToInterface(witnessInterfaceInst.AsMethodTable()))
+            return false;
+
+        body = CoreLibBinder::GetMethod(METHOD__SCOPED_EXTENSION_DISPATCH__BIND_WITH_WITNESS);
+    }
+    else if (memberDef == CoreLibBinder::GetMethod(METHOD__SCOPED_EXTENSION_DISPATCH__BIND_VALUE)->GetMemberDef())
+    {
+        TypeHandle receiver = args[0];
+        TypeHandle target = args[1];
+        if (receiver == target || receiver.IsCanonicalSubtype() || target.IsCanonicalSubtype() || target.IsValueType())
+            return false;
+
+        if (!receiver.IsValueType())
+        {
+            if (!receiver.CanCastTo(target))
+                return false;
+
+            body = CoreLibBinder::GetMethod(METHOD__SCOPED_EXTENSION_DISPATCH__BIND_REFERENCE_VALUE);
+        }
+        else if (!receiver.IsByRefLike())
+        {
+            if (!receiver.CanCastTo(target))
+                return false;
+
+            body = CoreLibBinder::GetMethod(METHOD__SCOPED_EXTENSION_DISPATCH__BIND_BOXED_VALUE);
+        }
+        else
+        {
+            return false;
+        }
+    }
+    else
+    {
+        return false;
+    }
+
+    COR_ILMETHOD_DECODER header(body->GetILHeader(), body->GetMDImport(), NULL);
+    getMethodInfoILMethodHeaderHelper(&header, info);
+    *localSig = SigPointer(header.LocalVarSig, header.cbLocalVarSig);
+    return true;
+}
+
+static bool getILIntrinsicImplementationForConstValue(
+    MethodInfoWorkerContext& cxt,
+    CORINFO_METHOD_INFO* methInfo,
+    SigPointer* localSig)
+{
+    STANDARD_VM_CONTRACT;
+
+    MethodDesc* ftn = cxt.Method;
+    _ASSERTE(CoreLibBinder::IsClass(ftn->GetMethodTable(), CLASS__CONST_VALUE));
+
+    if (!ftn->HasMethodInstantiation())
+        return false;
+
+    if (ftn->GetMemberDef() != CoreLibBinder::GetMethod(METHOD__CONST_VALUE__GET)->GetMemberDef())
+        return false;
+
+    Instantiation args = ftn->GetMethodInstantiation();
+    if (args.GetNumArgs() != 2)
+        return false;
+
+    TypeHandle constType = args[0];
+    TypeHandle targetType = args[1];
+    if (constType.IsNull() || targetType.IsNull() ||
+        constType.IsCanonicalSubtype() || targetType.IsCanonicalSubtype())
+        return false;
+
+    CorElementType et = targetType.GetInternalCorElementType();
+    bool emitI8 = false;
+    INT32 i4Val = 0;
+    INT64 i8Val = 0;
+
+    if (et == ELEMENT_TYPE_BOOLEAN)
+    {
+        bool bVal = false;
+        if (!ConstGeneric::TryDecodeBool(constType, &bVal))
+            return false;
+        i4Val = bVal ? 1 : 0;
+    }
+    else
+    {
+        uint64_t raw = 0;
+        bool isNegative = false;
+        if (!ConstGeneric::TryDecodeUInt64(constType, &raw, &isNegative))
+            return false;
+
+        switch (et)
+        {
+            case ELEMENT_TYPE_I1:
+                if (isNegative ? raw > 0x80ULL : raw > 0x7FULL)
+                    return false;
+                i4Val = isNegative ? static_cast<INT32>(static_cast<INT8>(0ULL - raw)) : static_cast<INT32>(static_cast<INT8>(raw));
+                break;
+
+            case ELEMENT_TYPE_U1:
+                if (isNegative || raw > 0xFFULL)
+                    return false;
+                i4Val = static_cast<INT32>(static_cast<UINT8>(raw));
+                break;
+
+            case ELEMENT_TYPE_I2:
+                if (isNegative ? raw > 0x8000ULL : raw > 0x7FFFULL)
+                    return false;
+                i4Val = isNegative ? static_cast<INT32>(static_cast<INT16>(0ULL - raw)) : static_cast<INT32>(static_cast<INT16>(raw));
+                break;
+
+            case ELEMENT_TYPE_U2:
+            case ELEMENT_TYPE_CHAR:
+                if (isNegative || raw > 0xFFFFULL)
+                    return false;
+                i4Val = static_cast<INT32>(static_cast<UINT16>(raw));
+                break;
+
+            case ELEMENT_TYPE_I4:
+                if (isNegative ? raw > 0x80000000ULL : raw > 0x7FFFFFFFULL)
+                    return false;
+                i4Val = isNegative ? static_cast<INT32>(0ULL - raw) : static_cast<INT32>(raw);
+                break;
+
+            case ELEMENT_TYPE_U4:
+                if (isNegative || raw > 0xFFFFFFFFULL)
+                    return false;
+                i4Val = static_cast<INT32>(static_cast<UINT32>(raw));
+                break;
+
+            case ELEMENT_TYPE_I8:
+                if (isNegative ? raw > 0x8000000000000000ULL : raw > 0x7FFFFFFFFFFFFFFFULL)
+                    return false;
+                emitI8 = true;
+                i8Val = isNegative ? static_cast<INT64>(0ULL - raw) : static_cast<INT64>(raw);
+                break;
+
+            case ELEMENT_TYPE_U8:
+                if (isNegative)
+                    return false;
+                emitI8 = true;
+                i8Val = static_cast<INT64>(raw);
+                break;
+
+            default:
+                return false;
+        }
+    }
+
+    NewHolder<ILStubResolver> ilResolver = new ILStubResolver();
+    ilResolver->SetStubMethodDesc(ftn);
+
+    SigTypeContext genericContext;
+    SigTypeContext::InitTypeContext(ftn, &genericContext);
+
+    ILStubLinker sl(
+        ftn->GetModule(),
+        ftn->GetSignature(),
+        &genericContext,
+        ftn,
+        ILSTUB_LINKER_FLAG_NONE);
+
+    ILCodeStream* pCode = sl.NewCodeStream(ILStubLinker::kDispatch);
+    if (emitI8)
+    {
+        pCode->EmitLDC_I8(i8Val);
+    }
+    else
+    {
+        pCode->EmitLDC_I4(i4Val);
+    }
+    pCode->EmitRET();
+
+    cxt.Header = ilResolver->FinalizeILStub(&sl);
+    cxt.TransientResolver = ilResolver.Extract();
+    getMethodInfoILMethodHeaderHelper(cxt.Header, methInfo);
+    *localSig = SigPointer(cxt.Header->LocalVarSig, cxt.Header->cbLocalVarSig);
+    return true;
+}
+
 //---------------------------------------------------------------------------------------
 //
 COR_ILMETHOD_DECODER* CEEInfo::getMethodInfoWorker(
@@ -7642,6 +7992,14 @@ COR_ILMETHOD_DECODER* CEEInfo::getMethodInfoWorker(
             else if (CoreLibBinder::IsClass(pMT, CLASS__ACTIVATOR))
             {
                 fILIntrinsic = getILIntrinsicImplementationForActivator(ftn, methInfo, &localSig);
+            }
+            else if (CoreLibBinder::IsClass(pMT, CLASS__SCOPED_EXTENSION_DISPATCH))
+            {
+                fILIntrinsic = getILIntrinsicImplementationForScopedExtensionDispatch(ftn, methInfo, &localSig);
+            }
+            else if (CoreLibBinder::IsClass(pMT, CLASS__CONST_VALUE))
+            {
+                fILIntrinsic = getILIntrinsicImplementationForConstValue(cxt, methInfo, &localSig);
             }
             else if (CoreLibBinder::IsClass(pMT, CLASS__INSTANCE_CALLI_HELPER))
             {

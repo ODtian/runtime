@@ -10,7 +10,7 @@ namespace System.Runtime.CompilerServices
     /// This attribute should not be used by developers in source code.
     /// </summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
-    [AttributeUsage(AttributeTargets.Parameter, Inherited = false)]
+    [AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Field, Inherited = false)]
     public sealed class ScopedRefAttribute : Attribute
     {
         /// <summary>Initializes the attribute.</summary>

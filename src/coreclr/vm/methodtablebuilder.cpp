@@ -6,6 +6,8 @@
 //
 
 #include "common.h"
+#include "associatedtype.h"
+#include "constgeneric.h"
 
 #include "methodtablebuilder.h"
 
@@ -1342,6 +1344,49 @@ MethodTableBuilder::BuildMethodTableThrowing(
 
     bmtInternal->pParentMT = pParentMethodTable;
 
+    if (pParentMethodTable != nullptr)
+    {
+        // A copied entry in a descendant can be stale even if the immediate
+        // parent itself does not change during CLASS_LOAD_EXACTPARENTS.
+        if (pParentMethodTable->GetClass()->NeedsParentSlotBinding())
+            GetHalfBakedClass()->SetNeedsParentSlotBinding();
+
+        if (pParentMethodTable->HasInstantiation())
+        {
+            uint64_t parentMask = AssociatedType::GetExactGenericParamMask(
+                pParentMethodTable->GetModule(), pParentMethodTable->GetCl());
+            if (parentMask != 0)
+            {
+                Instantiation args = pParentMethodTable->GetInstantiation();
+                SigPointer sig = parentInst;
+                uint64_t inherited = 0;
+                for (DWORD i = 0; parentMask != 0 && i < args.GetNumArgs(); ++i, parentMask >>= 1)
+                {
+                    if ((parentMask & 1) != 0)
+                    {
+                        if (args[i].IsCanonicalSubtype())
+                            GetHalfBakedClass()->SetNeedsParentSlotBinding();
+                        if (bmtGenericsInfo->fTypicalInstantiation)
+                            inherited |= ClassLoader::ScanGenericArgument(pModule, sig);
+                    }
+                    if (bmtGenericsInfo->fTypicalInstantiation)
+                        IfFailThrow(sig.SkipExactlyOne());
+                }
+                if (inherited != 0)
+                {
+                    // A caller compiled without the language extension may
+                    // not have propagated the parent's parameter attributes.
+                    inherited &= ~AssociatedType::GetExactGenericParamMask(pModule, cl);
+                    if (inherited != 0)
+                    {
+                        EnsureOptionalFieldsAreAllocated(GetHalfBakedClass(), GetMemTracker(), pAllocator->GetLowFrequencyHeap());
+                        GetHalfBakedClass()->SetInheritedGenericMask(inherited);
+                    }
+                }
+            }
+        }
+    }
+
     // Create the chain of bmtRTType for the parent types. This allows all imported
     // parent methods to be associated with their declaring types, and as such it is
     // easy to access the appropriate Substitution when comparing signatures.
@@ -1769,8 +1814,8 @@ MethodTableBuilder::BuildMethodTableThrowing(
 
     if (IsValueClass())
     {
-        const void* pVal;                  // The custom value.
-        ULONG       cbVal;                 // Size of the custom value.
+        const void* pVal = nullptr;        // The custom value.
+        ULONG       cbVal = 0;             // Size of the custom value.
         HRESULT hr = GetCustomAttribute(bmtInternal->pType->GetTypeDefToken(),
             WellKnownAttribute::InlineArrayAttribute,
             &pVal, &cbVal);
@@ -1804,6 +1849,60 @@ MethodTableBuilder::BuildMethodTableThrowing(
                 if (SUCCEEDED(GetMDImport()->GetClassTotalSize(cl, &classSize)) && classSize != 0)
                 {
                     BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_EXPLICIT_SIZE);
+                }
+            }
+        }
+        else
+        {
+            pVal = nullptr;
+            cbVal = 0;
+            hr = GetCustomAttribute(bmtInternal->pType->GetTypeDefToken(),
+                WellKnownAttribute::InlineArrayConstAttribute,
+                &pVal, &cbVal);
+
+            if (hr == S_OK && pVal != nullptr)
+            {
+                if (bmtEnumFields->dwNumInstanceFields != 1)
+                {
+                    BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_FIELD_COUNT);
+                }
+
+                if (HasExplicitFieldOffsetLayout())
+                {
+                    BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_EXPLICIT);
+                }
+
+                ULONG classSize;
+                if (SUCCEEDED(GetMDImport()->GetClassTotalSize(cl, &classSize)) && classSize != 0)
+                {
+                    BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_EXPLICIT_SIZE);
+                }
+
+                if (cbVal < (sizeof(INT32) + 2))
+                {
+                    BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_LENGTH);
+                }
+
+                INT32 paramIndex = GET_UNALIGNED_VAL32((byte*)pVal + 2);
+                if (paramIndex < 0 || (DWORD)paramIndex >= bmtGenerics->GetNumGenericArgs())
+                {
+                    BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_LENGTH);
+                }
+
+                if (bmtGenerics->fContainsGenericVariables)
+                {
+                    GetHalfBakedClass()->SetIsInlineArray();
+                }
+                else
+                {
+                    INT32 repeat = 0;
+                    if (!ConstGeneric::TryDecodeInt32(bmtGenerics->GetInstantiation()[paramIndex], &repeat) || repeat <= 0)
+                    {
+                        BuildMethodTableThrowException(IDS_CLASSLOAD_INLINE_ARRAY_LENGTH);
+                    }
+
+                    bmtFP->NumInlineArrayElements = repeat;
+                    GetHalfBakedClass()->SetIsInlineArray();
                 }
             }
         }
@@ -4200,6 +4299,37 @@ VOID    MethodTableBuilder::InitializeFieldDescs(FieldDesc *pFieldDescList,
                      MetaSig::sigField);
         CorElementType ElementType = fsig.NextArg();
 
+        if (ElementType == ELEMENT_TYPE_VALUETYPE &&
+            AssociatedType::IsTypeProjectionSig(GetModule(), fsig.GetArgProps()))
+        {
+            if (bmtGenerics->fTypicalInstantiation && bmtGenerics->GetNumGenericArgs() != 0)
+            {
+                ElementType = ELEMENT_TYPE_VAR;
+            }
+            else
+            {
+                TypeHandle layout;
+                {
+                    OVERRIDE_TYPE_LOAD_LEVEL_LIMIT(CLASS_LOAD_APPROXPARENTS);
+                    layout = fsig.GetArgProps().GetTypeHandleThrowing(
+                        GetModule(),
+                        &bmtGenerics->typeContext,
+                        ClassLoader::LoadTypes,
+                        CLASS_LOAD_APPROXPARENTS);
+                }
+                if (fIsStatic && layout.IsByRefLike())
+                {
+                    BuildMethodTableThrowException(IDS_CLASSLOAD_BYREF_OR_BYREFLIKE_STATICFIELD);
+                }
+                ElementType = layout.GetInternalCorElementType();
+                if (ElementType == ELEMENT_TYPE_VALUETYPE)
+                {
+                    pByValueClass = layout.AsMethodTable();
+                    dwByValueClassToken = layout.GetCl();
+                }
+            }
+        }
+
 
         // Get type
         if (!isCallConv(fsig.GetCallingConvention(), IMAGE_CEE_CS_CALLCONV_FIELD))
@@ -4366,6 +4496,8 @@ VOID    MethodTableBuilder::InitializeFieldDescs(FieldDesc *pFieldDescList,
 
         case ELEMENT_TYPE_VALUETYPE: // a byvalue class field
             {
+                if (pByValueClass != nullptr)
+                    goto IS_VALUETYPE;
                 Module * pTokenModule;
                 dwByValueClassToken = fsig.GetArgProps().PeekValueTypeTokenClosed(GetModule(), &bmtGenerics->typeContext, &pTokenModule);
 
@@ -11100,11 +11232,15 @@ MethodTable * MethodTableBuilder::AllocateNewMT(
 
     S_SIZE_T offsetOfUnsharedVtableChunks = cbTotalSize;
 
+    // If the representative of a parent can change, inherited entries
+    // must be writable without modifying the approximate parent's chunks.
+    const bool bindParentSlots = GetHalfBakedClass()->NeedsParentSlotBinding();
+
     // We will share any parent vtable chunk that does not contain a method we overrode (or introduced)
     // For the rest, we need to allocate space
     for (DWORD i = 0; i < dwVirtuals; i++)
     {
-        if (ChangesImplementationOfVirtualSlot(static_cast<SLOT_INDEX>(i)))
+        if (bindParentSlots || ChangesImplementationOfVirtualSlot(static_cast<SLOT_INDEX>(i)))
         {
             DWORD chunkStart = MethodTable::GetStartSlotForVtableIndirection(MethodTable::GetIndexOfVtableIndirection(i), dwVirtuals);
             DWORD chunkEnd = MethodTable::GetEndSlotForVtableIndirection(MethodTable::GetIndexOfVtableIndirection(i), dwVirtuals);
@@ -11192,10 +11328,10 @@ MethodTable * MethodTableBuilder::AllocateNewMT(
     MethodTable::VtableIndirectionSlotIterator it = pMT->IterateVtableIndirectionSlots();
     while (it.Next())
     {
-        BOOL shared = TRUE;
+        BOOL shared = !bindParentSlots;
 
         // Recalculate whether we will share this chunk
-        for (DWORD i = it.GetStartSlot(); i < it.GetEndSlot(); i++)
+        for (DWORD i = it.GetStartSlot(); shared && i < it.GetEndSlot(); i++)
         {
             if (ChangesImplementationOfVirtualSlot(static_cast<SLOT_INDEX>(i)))
             {
@@ -12786,7 +12922,8 @@ MethodTableBuilder::GatherGenericsInfo(
             bmtGenericsInfo->fTypicalInstantiation = FALSE;
 
             bmtGenericsInfo->fSharedByGenericInstantiations = TypeHandle::IsCanonicalSubtypeInstantiation(inst);
-            _ASSERTE(bmtGenericsInfo->fSharedByGenericInstantiations == ClassLoader::IsSharableInstantiation(inst));
+            _ASSERTE(bmtGenericsInfo->fSharedByGenericInstantiations ==
+                ClassLoader::IsSharableInstantiation(inst, AssociatedType::GetExactGenericParamMask(pModule, cl)));
 
             // Set typical instantiation MethodTable
             {

@@ -2320,12 +2320,14 @@ GenTreeFieldList* ReplaceVisitor::CreateFieldListForStructLocal(GenTreeLclVarCom
         return nullptr;
     }
 
-    auto checkPartialOverlap = [=](Replacement& rep) {
+    bool hasOverlapping = false;
+    auto checkPartialOverlap = [=, &hasOverlapping](Replacement& rep) {
         bool contained =
             (rep.Offset >= startOffset) && (rep.Offset + genTypeSize(rep.AccessType) <= startOffset + returnValueSize);
 
         if (contained)
         {
+            hasOverlapping = true;
             // Keep visiting overlapping replacements
             return true;
         }
@@ -2334,7 +2336,8 @@ GenTreeFieldList* ReplaceVisitor::CreateFieldListForStructLocal(GenTreeLclVarCom
         return false;
     };
 
-    if (!VisitOverlappingReplacements(lcl->GetLclNum(), startOffset, returnValueSize, checkPartialOverlap))
+    if (!VisitOverlappingReplacements(lcl->GetLclNum(), startOffset, returnValueSize, checkPartialOverlap) ||
+        !hasOverlapping)
     {
         return nullptr;
     }
@@ -2371,6 +2374,7 @@ GenTreeFieldList* ReplaceVisitor::CreateFieldListForStructLocal(GenTreeLclVarCom
     };
 
     VisitOverlappingReplacements(lcl->GetLclNum(), startOffset, returnValueSize, addField);
+    assert(fieldList->Uses().GetHead() != nullptr);
 
     return fieldList;
 }

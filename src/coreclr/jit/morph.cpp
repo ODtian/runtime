@@ -2254,7 +2254,7 @@ bool Compiler::fgTryMorphStructArg(CallArg* arg)
 #ifdef TARGET_X86
                 *use = fieldList;
 #else
-                *use = fieldList->SoleFieldOrThis();
+                *use = fieldList->SoleZeroOffsetFieldOrThis();
 #endif
                 *use = fgMorphTree(*use);
             }
@@ -2308,7 +2308,7 @@ bool Compiler::fgTryMorphStructArg(CallArg* arg)
         //
         if (varDsc->lvPromoted && !varDsc->lvDoNotEnregister && (!isSplit || FieldsMatchAbi(varDsc, arg->AbiInfo)))
         {
-            newArg = fgMorphLclToFieldList(lclNode)->SoleFieldOrThis();
+            newArg = fgMorphLclToFieldList(lclNode)->SoleZeroOffsetFieldOrThis();
             newArg = fgMorphTree(newArg);
         }
     }
@@ -2316,8 +2316,10 @@ bool Compiler::fgTryMorphStructArg(CallArg* arg)
     {
         // We can already see a field list here if physical promotion created it.
         // Physical promotion will also create single-field field lists which
-        // not everything treats the same as a single node, so fix that here.
-        newArg = argNode->AsFieldList()->SoleFieldOrThis();
+        // not everything treats the same as a single node, so fix that here,
+        // unless the sole field is at a non-zero offset (which must stay a
+        // FIELD_LIST so lowering shifts it to its ABI position).
+        newArg = argNode->AsFieldList()->SoleZeroOffsetFieldOrThis();
         if (newArg == argNode)
         {
             return true;
@@ -2491,7 +2493,7 @@ bool Compiler::fgTryMorphStructArg(CallArg* arg)
             }
         }
 
-        newArg = newArg->AsFieldList()->SoleFieldOrThis();
+        newArg = newArg->AsFieldList()->SoleZeroOffsetFieldOrThis();
     }
 
     JITDUMP("fgTryMorphStructArg created tree:\n");

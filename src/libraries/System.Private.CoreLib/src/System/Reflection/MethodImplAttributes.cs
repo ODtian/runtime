@@ -31,6 +31,7 @@ namespace System.Reflection
         AggressiveInlining = 0x0100,   // Method should be inlined if possible.
         NoOptimization = 0x0040,   // Method may not be optimized.
         AggressiveOptimization = 0x0200, // Method may contain hot code and should be aggressively optimized.
+        NonSharedGeneric = 0x0400, // Prefer specialized code when the generic arguments are exact.
         Async = 0x2000,
 
         MaxMethodImplVal = 0xffff,

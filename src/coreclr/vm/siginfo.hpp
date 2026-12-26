@@ -396,12 +396,15 @@ struct cdac_data<Signature>
 //
 // Any type variables in <inst_n> are treated as "free".
 //
+struct AssociatedTypeMethodArgSubst;
+
 class Substitution
 {
 private:
-    ModuleBase *         m_pModule; // Module in which instantiation lives (needed to resolve typerefs)
-    SigPointer           m_sigInst;
-    const Substitution * m_pNext;
+    ModuleBase *                         m_pModule; // Module in which instantiation lives (needed to resolve typerefs)
+    SigPointer                           m_sigInst;
+    const Substitution *                 m_pNext;
+    const AssociatedTypeMethodArgSubst * m_pMethodArgSubst;
 
 public:
     Substitution()
@@ -409,17 +412,20 @@ public:
         LIMITED_METHOD_CONTRACT;
         m_pModule = NULL;
         m_pNext = NULL;
+        m_pMethodArgSubst = NULL;
     }
 
     Substitution(
-        ModuleBase *         pModuleArg,
-        SigPointer           sigInst,
-        const Substitution * pNextSubstitution)
+        ModuleBase *                         pModuleArg,
+        SigPointer                           sigInst,
+        const Substitution *                 pNextSubstitution,
+        const AssociatedTypeMethodArgSubst * pMethodArgSubst = NULL)
     {
         LIMITED_METHOD_CONTRACT;
         m_pModule = pModuleArg;
         m_sigInst = sigInst;
         m_pNext = pNextSubstitution;
+        m_pMethodArgSubst = pMethodArgSubst;
     }
 
     Substitution(
@@ -433,12 +439,14 @@ public:
         m_pModule = subst.m_pModule;
         m_sigInst = subst.m_sigInst;
         m_pNext = subst.m_pNext;
+        m_pMethodArgSubst = subst.m_pMethodArgSubst;
     }
     void DeleteChain();
 
     ModuleBase * GetModule() const { LIMITED_METHOD_DAC_CONTRACT; return m_pModule; }
     const Substitution * GetNext() const { LIMITED_METHOD_DAC_CONTRACT; return m_pNext; }
     const SigPointer & GetInst() const { LIMITED_METHOD_DAC_CONTRACT; return m_sigInst; }
+    const AssociatedTypeMethodArgSubst * GetMethodArgSubst() const { LIMITED_METHOD_DAC_CONTRACT; return m_pMethodArgSubst; }
     DWORD GetLength() const;
 
     void CopyToArray(Substitution * pTarget /* must have type Substitution[GetLength()] */ ) const;
@@ -451,6 +459,19 @@ public:
 // infinite recursion when types refer to each other in a cycle, e.g. a delegate that takes itself as
 // a parameter or a struct that declares a field of itself (illegal but we don't know at this point).
 //
+struct AssociatedTypeMethodArgSubst
+{
+    ModuleBase* pModule = nullptr;
+    const Substitution* pSubst = nullptr;
+    const AssociatedTypeMethodArgSubst* pParentMethodSubst = nullptr;
+    DWORD count = 0;
+    const PCCOR_SIGNATURE* pArgStarts = nullptr;
+    const PCCOR_SIGNATURE* pArgEnds = nullptr;
+    ModuleBase* const* pArgModules = nullptr;
+    const Substitution* const* pArgSubsts = nullptr;
+    const AssociatedTypeMethodArgSubst* const* pArgParentMethodSubsts = nullptr;
+};
+
 class TokenPairList final
 {
 public:
@@ -1004,11 +1025,16 @@ class MetaSig
             // be compared.
             bool IgnoreCustomModifiers;
 
+            const AssociatedTypeMethodArgSubst* MethodArgSubst1;
+            const AssociatedTypeMethodArgSubst* MethodArgSubst2;
+
             CompareState() = default;
 
             CompareState(TokenPairList* list)
                 : Visited{ list }
                 , IgnoreCustomModifiers{ false }
+                , MethodArgSubst1{ nullptr }
+                , MethodArgSubst2{ nullptr }
             { }
         };
 

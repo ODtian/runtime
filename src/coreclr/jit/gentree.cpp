@@ -1168,6 +1168,28 @@ GenTree* GenTreeFieldList::SoleFieldOrThis()
     return this;
 }
 
+//---------------------------------------------------------------
+// SoleZeroOffsetFieldOrThis:
+//   If this FIELD_LIST has only one field and it starts at offset 0,
+//   return it; otherwise return the field list so lowering preserves
+//   any non-zero ABI offset.
+//
+// Returns:
+//   Sole zero-offset field, or "this".
+//
+GenTree* GenTreeFieldList::SoleZeroOffsetFieldOrThis()
+{
+    Use* head = m_uses.GetHead();
+    assert(head != nullptr);
+
+    if ((head->GetNext() == nullptr) && (head->GetOffset() == 0))
+    {
+        return head->GetNode();
+    }
+
+    return this;
+}
+
 #ifdef DEBUG
 void NewCallArg::ValidateTypes()
 {

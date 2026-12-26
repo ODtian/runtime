@@ -3880,9 +3880,9 @@ public:
     DictionaryLayout* IMD_GetDictionaryLayout()
     {
         WRAPPER_NO_CONTRACT;
-        if (IMD_IsWrapperStubWithInstantiations() && IMD_HasMethodInstantiation())
+        if ((IMD_IsWrapperStubWithInstantiations() && IMD_HasMethodInstantiation()) || (m_wFlags2 & HasSharedMethodDictionary) != 0)
         {
-            InstantiatedMethodDesc* pIMD = IMD_GetWrappedMethodDesc()->AsInstantiatedMethodDesc();
+            InstantiatedMethodDesc* pIMD = m_pWrappedMethodDesc->AsInstantiatedMethodDesc();
             return VolatileLoad(&pIMD->m_pDictLayout);
         }
         else if (IMD_IsSharedByGenericMethodInstantiations())
@@ -3894,9 +3894,9 @@ public:
     void IMD_SetDictionaryLayout(DictionaryLayout* pNewLayout)
     {
         WRAPPER_NO_CONTRACT;
-        if (IMD_IsWrapperStubWithInstantiations() && IMD_HasMethodInstantiation())
+        if ((IMD_IsWrapperStubWithInstantiations() && IMD_HasMethodInstantiation()) || (m_wFlags2 & HasSharedMethodDictionary) != 0)
         {
-            InstantiatedMethodDesc* pIMD = IMD_GetWrappedMethodDesc()->AsInstantiatedMethodDesc();
+            InstantiatedMethodDesc* pIMD = m_pWrappedMethodDesc->AsInstantiatedMethodDesc();
             VolatileStore(&pIMD->m_pDictLayout, pNewLayout);
         }
         else if (IMD_IsSharedByGenericMethodInstantiations())
@@ -3910,7 +3910,7 @@ public:
     void SetupSharedMethodInstantiation(DWORD numGenericArgs, TypeHandle *pPerInstInfo, DictionaryLayout *pDL);
 
     // Setup the IMD as unshared code
-    void SetupUnsharedMethodInstantiation(DWORD numGenericArgs, TypeHandle *pInst);
+    void SetupUnsharedMethodInstantiation(DWORD numGenericArgs, TypeHandle *pInst, MethodDesc* pSharedDictionaryMethod = nullptr);
 
     // Setup the IMD as the special MethodDesc for a "generic" method
     void SetupGenericMethodDefinition(IMDInternalImport *pIMDII, LoaderAllocator* pAllocator, AllocMemTracker *pamTracker,
@@ -3924,7 +3924,7 @@ private:
     union {
         PTR_DictionaryLayout m_pDictLayout; //SharedMethodInstantiation
 
-        PTR_MethodDesc m_pWrappedMethodDesc; // For WrapperStubWithInstantiations
+        PTR_MethodDesc m_pWrappedMethodDesc; // For WrapperStubWithInstantiations or HasSharedMethodDictionary
     };
 
 public: // <TODO>make private: JITinterface.cpp accesses through this </TODO>
@@ -3948,6 +3948,7 @@ private:
         UnsharedMethodInstantiation     = 0x02,
         SharedMethodInstantiation       = 0x03,
         WrapperStubWithInstantiations   = 0x04,
+        HasSharedMethodDictionary       = 0x08,
     };
     WORD          m_wFlags2;
     WORD          m_wNumGenericArgs;
@@ -3965,7 +3966,8 @@ private:
                                                              MethodDesc* pGenericMDescInRepMT,
                                                              MethodDesc* pSharedMDescForStub,
                                                              Instantiation methodInst,
-                                                             BOOL getSharedNotStub);
+                                                             BOOL getSharedNotStub,
+                                                             bool specialize = false);
     friend struct ::cdac_data<InstantiatedMethodDesc>;
 };
 

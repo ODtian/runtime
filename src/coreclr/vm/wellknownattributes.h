@@ -35,6 +35,7 @@ enum class WellKnownAttribute : DWORD
     PreserveBaseOverridesAttribute,
     ObjectiveCTrackedTypeAttribute,
     InlineArrayAttribute,
+    InlineArrayConstAttribute,
     UnsafeAccessorAttribute,
     UnsafeAccessorTypeAttribute,
     ExtendedLayoutAttribute,
@@ -137,6 +138,9 @@ inline const char *GetWellKnownAttributeName(WellKnownAttribute attribute)
             break;
         case WellKnownAttribute::InlineArrayAttribute:
             ret = "System.Runtime.CompilerServices.InlineArrayAttribute";
+            break;
+        case WellKnownAttribute::InlineArrayConstAttribute:
+            ret = "System.Runtime.CompilerServices.InlineArrayConstAttribute";
             break;
         case WellKnownAttribute::UnsafeAccessorAttribute:
             ret = "System.Runtime.CompilerServices.UnsafeAccessorAttribute";

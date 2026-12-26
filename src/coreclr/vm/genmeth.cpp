@@ -6,6 +6,7 @@
 //
 
 #include "common.h"
+#include "associatedtype.h"
 #include "method.hpp"
 #include "field.h"
 #include "eeconfig.h"
@@ -398,7 +399,8 @@ InstantiatedMethodDesc::NewInstantiatedMethodDesc(MethodTable *pExactMT,
                                                   MethodDesc* pGenericMDescInRepMT,
                                                   MethodDesc* pWrappedMD,
                                                   Instantiation methodInst,
-                                                  BOOL getWrappedCode)
+                                                  BOOL getWrappedCode,
+                                                  bool specialize)
 {
     CONTRACTL
     {
@@ -410,6 +412,7 @@ InstantiatedMethodDesc::NewInstantiatedMethodDesc(MethodTable *pExactMT,
         PRECONDITION(CheckPointer(pGenericMDescInRepMT));
         PRECONDITION(methodInst.IsEmpty() || pGenericMDescInRepMT->IsGenericMethodDefinition());
         PRECONDITION(methodInst.GetNumArgs() == pGenericMDescInRepMT->GetNumGenericMethodArgs());
+        PRECONDITION(!specialize || (!getWrappedCode && pWrappedMD != nullptr && !methodInst.IsEmpty()));
     }
     CONTRACTL_END;
 
@@ -423,7 +426,6 @@ InstantiatedMethodDesc::NewInstantiatedMethodDesc(MethodTable *pExactMT,
     {
         _ASSERTE(pWrappedMD == NULL);
         _ASSERTE(pExactMT->IsCanonicalMethodTable());
-        _ASSERTE(pCanonMT == pExactMT);
         _ASSERTE(pExactMT->IsSharedByGenericInstantiations() || ClassLoader::IsSharableInstantiation(methodInst));
 
     }
@@ -525,11 +527,15 @@ InstantiatedMethodDesc::NewInstantiatedMethodDesc(MethodTable *pExactMT,
                                                                  pExactMT,
                                                                  pGenericMDescInRepMT,
                                                                  mcInstantiated,
-                                                                 !pWrappedMD, // This is pessimistic estimate for fNativeCodeSlot
+                                                                 !pWrappedMD || specialize, // A specialized method owns its code.
                                                                  &amt));
 
             // Initialize the MD the way it needs to be
-            if (pWrappedMD)
+            if (specialize)
+            {
+                pNewMD->SetupUnsharedMethodInstantiation(methodInst.GetNumArgs(), pInstOrPerInstInfo, pWrappedMD);
+            }
+            else if (pWrappedMD)
             {
                 pNewMD->SetupWrapperStubWithInstantiations(pWrappedMD, methodInst.GetNumArgs(), pInstOrPerInstInfo);
                 _ASSERTE(pNewMD->IsInstantiatingStub());
@@ -554,7 +560,7 @@ InstantiatedMethodDesc::NewInstantiatedMethodDesc(MethodTable *pExactMT,
             TypeString::AppendMethodDebug(name, pNewMD);
             const char* pDebugNameUTF8 = name.GetUTF8();
             const char* verb = "Created";
-            if (pWrappedMD)
+            if (pWrappedMD && !specialize)
                 LOG((LF_CLASSLOADER, LL_INFO1000,
                     "GENERICS: %s instantiating-stub method desc %s with dictionary size %d\n",
                     verb, pDebugNameUTF8, infoSize));
@@ -852,12 +858,25 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
         pMDescInCanonMT->CheckRestore(level);
     }
 
+    const bool canSpecializeImpl = pMDescInCanonMT->IsIL() && !pMDescInCanonMT->IsNoMetadata() &&
+        (!pMDescInCanonMT->IsVirtual() || (pMDescInCanonMT->IsStatic() && !pMDescInCanonMT->IsInterface())) &&
+        !pMDescInCanonMT->IsAbstract() &&
+        IsMiNonSharedGeneric(pMDescInCanonMT->GetImplAttrs());
+
+    const bool specializeClassMethod = methodInst.IsEmpty() &&
+        !forceBoxedEntryPoint &&
+        !pExactMT->IsCanonicalMethodTable() &&
+        !pExactMT->IsSharedByGenericInstantiations() &&
+        !pExactMT->ContainsGenericVariables() &&
+        pExactMT->GetCanonicalMethodTable()->IsSharedByGenericInstantiations() &&
+        canSpecializeImpl;
+
     // This case covers nearly all "normal" (i.e. non-associate) MethodDescs.  Just return
     // the MethodDesc in the canonical method table.
     //
     // Also, it will be taken for methods which acquire their type context from the "this" parameter
     // - we don't need instantiating stubs for these.
-    if (    methodInst.IsEmpty()
+    if (!specializeClassMethod && methodInst.IsEmpty()
         && (allowInstParam || !pMDescInCanonMT->RequiresInstArg())
         && (forceBoxedEntryPoint == pMDescInCanonMT->IsUnboxingStub())
         && (!forceRemotableMethod || !pMDescInCanonMT->IsInterface() || !pMDescInCanonMT->GetMethodTable()->IsSharedByGenericInstantiations())
@@ -1092,6 +1111,7 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
         // in turn refer to unboxed entry points.
 
         if (// Check if we're looking for something at the canonical instantiation
+            !specializeClassMethod &&
             (allowInstParam || pExactMT->IsCanonicalMethodTable()) &&
             // Only value types have BoxedEntryPointStubs in the canonical method table
             pExactMT->IsValueType() &&
@@ -1125,9 +1145,19 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
         }
 
         // Are either the generic type arguments or the generic method arguments shared?
-        BOOL sharedInst =
-            pExactMT->GetCanonicalMethodTable()->IsSharedByGenericInstantiations()
-            || ClassLoader::IsSharableInstantiation(methodInst);
+        MethodTable *codeOwner = pExactMT->GetCanonicalMethodTable();
+        uint64_t methodExactMask = (!methodInst.IsEmpty() && !pDefMD->IsNoMetadata())
+            ? AssociatedType::GetExactGenericParamMask(pDefMD->GetModule(), pDefMD->GetMemberDef())
+            : 0;
+        BOOL sharedInst = codeOwner->IsSharedByGenericInstantiations() ||
+            ClassLoader::IsSharableInstantiation(methodInst, methodExactMask);
+
+        // An exact instantiation owns its code but also provides a dictionary for calls from shared code.
+        const bool specialize = sharedInst && !methodInst.IsEmpty() &&
+            !pExactMT->IsSharedByGenericInstantiations() &&
+            canSpecializeImpl &&
+            !pExactMT->ContainsGenericVariables() && !TypeHandle::IsCanonicalSubtypeInstantiation(methodInst) &&
+            !MethodTable::ComputeContainsGenericVariables(methodInst);
 
         // Is it the "typical" instantiation in the correct type that does not require wrapper?
         if (!sharedInst &&
@@ -1142,8 +1172,8 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
 
         // If getWrappedCode == true, we are looking for a wrapped MethodDesc
 
-        BOOL getWrappedCode = allowInstParam && sharedInst;
-        BOOL getWrappedThenStub = !allowInstParam && sharedInst;
+        BOOL getWrappedCode = allowInstParam && sharedInst && !specialize && !specializeClassMethod;
+        BOOL getWrappedThenStub = sharedInst && !getWrappedCode && !specializeClassMethod;
 
         CQuickBytes qbRepInst;
         TypeHandle *repInst = NULL;
@@ -1158,7 +1188,9 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
 
             for (DWORD i = 0; i < methodInst.GetNumArgs(); i++)
             {
-                repInst[i] = ClassLoader::CanonicalizeGenericArg(methodInst[i]);
+                repInst[i] = (i < 64 && (methodExactMask & (uint64_t(1) << i)) != 0)
+                    ? methodInst[i]
+                    : ClassLoader::CanonicalizeGenericArg(methodInst[i]);
             }
         }
 
@@ -1169,7 +1201,7 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
         {
             // Get the underlying shared code using the canonical instantiations
             pInstMD =
-                InstantiatedMethodDesc::FindLoadedInstantiatedMethodDesc(pExactMT->GetCanonicalMethodTable(),
+                InstantiatedMethodDesc::FindLoadedInstantiatedMethodDesc(codeOwner,
                                                                          methodDef,
                                                                          Instantiation(repInst, methodInst.GetNumArgs()),
                                                                          TRUE,
@@ -1184,7 +1216,7 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
                 }
 
 #ifndef DACCESS_COMPILE
-                pInstMD = InstantiatedMethodDesc::NewInstantiatedMethodDesc(pExactMT->GetCanonicalMethodTable(),
+                pInstMD = InstantiatedMethodDesc::NewInstantiatedMethodDesc(codeOwner,
                                                                             pMDescInCanonMT,
                                                                             NULL,
                                                                             Instantiation(repInst, methodInst.GetNumArgs()),
@@ -1214,7 +1246,7 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
                 // This always returns the shared code.  Repeat the original call except with
                 // approximate params and allowInstParam=true
                 MethodDesc* pWrappedMD = FindOrCreateAssociatedMethodDesc(pDefMD,
-                                                                          pExactMT->GetCanonicalMethodTable(),
+                                                                          codeOwner,
                                                                           FALSE,
                                                                           Instantiation(repInst, methodInst.GetNumArgs()),
                                                                           /* allowInstParam */ TRUE,
@@ -1230,7 +1262,8 @@ MethodDesc::FindOrCreateAssociatedMethodDesc(MethodDesc* pDefMD,
                                                                             pMDescInCanonMT,
                                                                             pWrappedMD,
                                                                             methodInst,
-                                                                            FALSE);
+                                                                            FALSE,
+                                                                            specialize);
 #endif // !DACCESS_COMPILE
             }
         }
@@ -1552,13 +1585,18 @@ void InstantiatedMethodDesc::SetupSharedMethodInstantiation(DWORD numGenericArgs
 }
 
 // Set the instantiation in the per-inst section (this is actually a dictionary)
-void InstantiatedMethodDesc::SetupUnsharedMethodInstantiation(DWORD numGenericArgs, TypeHandle *pInst)
+void InstantiatedMethodDesc::SetupUnsharedMethodInstantiation(DWORD numGenericArgs, TypeHandle *pInst, MethodDesc* pSharedDictionaryMethod)
 {
     LIMITED_METHOD_CONTRACT;
 
-    // The first field is never used
     m_wFlags2 = UnsharedMethodInstantiation | (m_wFlags2 & ~KindMask);
     m_pPerInstInfo = (Dictionary *)pInst;
+    if (pSharedDictionaryMethod != nullptr)
+    {
+        _ASSERTE(pSharedDictionaryMethod->IsSharedByGenericMethodInstantiations());
+        m_wFlags2 |= HasSharedMethodDictionary;
+        m_pWrappedMethodDesc = pSharedDictionaryMethod;
+    }
 
     _ASSERTE(FitsIn<WORD>(numGenericArgs));
     m_wNumGenericArgs = static_cast<WORD>(numGenericArgs);

@@ -13,6 +13,7 @@
 // ============================================================================
 
 #include "common.h"
+#include "associatedtype.h"
 #include "method.hpp"
 #include "field.h"
 #include "eeconfig.h"
@@ -57,7 +58,7 @@ TypeHandle ClassLoader::CanonicalizeGenericArg(TypeHandle thGenericArg)
 
  // Given the build-time ShareGenericCode setting, is the specified type
 // representation-sharable as a type parameter to a generic type or method ?
-/* static */ BOOL ClassLoader::IsSharableInstantiation(Instantiation inst)
+/* static */ BOOL ClassLoader::IsSharableInstantiation(Instantiation inst, uint64_t exactMask)
 {
     CONTRACTL
     {
@@ -69,13 +70,17 @@ TypeHandle ClassLoader::CanonicalizeGenericArg(TypeHandle thGenericArg)
 
     for (DWORD i = 0; i < inst.GetNumArgs(); i++)
     {
+        if (inst[i].IsCanonicalSubtype())
+            return TRUE;
+        if (i < 64 && (exactMask & (uint64_t(1) << i)) != 0)
+            continue;
         if (CanonicalizeGenericArg(inst[i]).IsCanonicalSubtype())
             return TRUE;
     }
     return FALSE;
 }
 
-/* static */ BOOL ClassLoader::IsCanonicalGenericInstantiation(Instantiation inst)
+/* static */ BOOL ClassLoader::IsCanonicalGenericInstantiation(Instantiation inst, uint64_t exactMask)
 {
     CONTRACTL
     {
@@ -87,6 +92,8 @@ TypeHandle ClassLoader::CanonicalizeGenericArg(TypeHandle thGenericArg)
 
     for (DWORD i = 0; i < inst.GetNumArgs(); i++)
     {
+        if (i < 64 && (exactMask & (uint64_t(1) << i)) != 0)
+            continue;
         if (CanonicalizeGenericArg(inst[i]) != inst[i])
             return FALSE;
     }
@@ -136,9 +143,12 @@ TypeHandle ClassLoader::LoadCanonicalGenericInstantiation(const TypeKey *pTypeKe
     TypeHandle ret = TypeHandle();
     TypeHandle *repInst = (TypeHandle*) _alloca(dwAllocSize);
 
+    uint64_t exactMask = AssociatedType::GetExactGenericParamMask(pTypeKey->GetModule(), pTypeKey->GetTypeToken());
     for (DWORD i = 0; i < ntypars; i++)
     {
-        repInst[i] = ClassLoader::CanonicalizeGenericArg(inst[i]);
+        repInst[i] = (i < 64 && (exactMask & (uint64_t(1) << i)) != 0)
+            ? inst[i]
+            : ClassLoader::CanonicalizeGenericArg(inst[i]);
     }
 
     // Load the canonical instantiation

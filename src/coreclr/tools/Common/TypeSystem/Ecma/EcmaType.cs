@@ -235,7 +235,8 @@ namespace Internal.TypeSystem.Ecma
                             flags |= TypeFlags.IsIntrinsic;
 
                         if (isValueType &&
-                            stringComparer.Equals(nameHandle, "InlineArrayAttribute") &&
+                            (stringComparer.Equals(nameHandle, "InlineArrayAttribute") ||
+                             stringComparer.Equals(nameHandle, "InlineArrayConstAttribute")) &&
                             stringComparer.Equals(namespaceHandle, "System.Runtime.CompilerServices"))
                         {
                             flags |= TypeFlags.IsInlineArray;
@@ -545,12 +546,14 @@ namespace Internal.TypeSystem.Ecma
 
             if (IsInlineArray)
             {
-                var attr = MetadataReader.GetCustomAttribute(MetadataReader.GetCustomAttributeHandle(_typeDefinition.GetCustomAttributes(),
-                    "System.Runtime.CompilerServices", "InlineArrayAttribute"));
-
-                var value = attr.DecodeValue(new CustomAttributeTypeProvider(_module)).FixedArguments[0].Value;
-
-                inlineArrayLength = value is int intValue ? intValue : 0;
+                var inlineArrayAttrHandle = MetadataReader.GetCustomAttributeHandle(_typeDefinition.GetCustomAttributes(),
+                    "System.Runtime.CompilerServices", "InlineArrayAttribute");
+                if (!inlineArrayAttrHandle.IsNil)
+                {
+                    var attr = MetadataReader.GetCustomAttribute(inlineArrayAttrHandle);
+                    var value = attr.DecodeValue(new CustomAttributeTypeProvider(_module)).FixedArguments[0].Value;
+                    inlineArrayLength = value is int intValue ? intValue : 0;
+                }
             }
 
             MetadataLayoutKind layoutKind = MetadataLayoutKind.Auto;
@@ -603,6 +606,32 @@ namespace Internal.TypeSystem.Ecma
                 Size = layout.Size,
                 InlineArrayLength = inlineArrayLength,
             };
+        }
+
+        public override bool TryGetInlineArrayConstParameterIndex(out int parameterIndex)
+        {
+            parameterIndex = -1;
+            if (!IsInlineArray)
+                return false;
+
+            if (!MetadataReader.GetCustomAttributeHandle(_typeDefinition.GetCustomAttributes(),
+                "System.Runtime.CompilerServices", "InlineArrayAttribute").IsNil)
+                return false;
+
+            var attrHandle = MetadataReader.GetCustomAttributeHandle(_typeDefinition.GetCustomAttributes(),
+                "System.Runtime.CompilerServices", "InlineArrayConstAttribute");
+            if (attrHandle.IsNil)
+                return false;
+
+            var attr = MetadataReader.GetCustomAttribute(attrHandle);
+            var attrValue = attr.DecodeValue(new CustomAttributeTypeProvider(_module));
+            if (attrValue.FixedArguments is [{ Value: int index }] && index >= 0)
+            {
+                parameterIndex = index;
+                return true;
+            }
+
+            return false;
         }
 
         public override bool IsExplicitLayout

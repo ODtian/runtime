@@ -3,6 +3,7 @@
 
 #include "common.h"
 #include "class.h"
+#include "constgeneric.h"
 #include "fieldmarshaler.h"
 #include "enum_class_flags.h"
 
@@ -1038,6 +1039,7 @@ EEClassNativeLayoutInfo* EEClassNativeLayoutInfo::CollectNativeLayoutFieldMetada
             WellKnownAttribute::InlineArrayAttribute,
             &pVal, &cbVal);
 
+        INT32 repeat = 0;
         if (hr != S_FALSE)
         {
             // Validity of the InlineArray attribute is checked at type-load time,
@@ -1046,12 +1048,17 @@ EEClassNativeLayoutInfo* EEClassNativeLayoutInfo::CollectNativeLayoutFieldMetada
             _ASSERTE(cbVal >= (sizeof(INT32) + 2));
             if (cbVal >= (sizeof(INT32) + 2))
             {
-                INT32 repeat = GET_UNALIGNED_VAL32((byte*)pVal + 2);
-                if (repeat > 0)
-                {
-                    pNativeLayoutInfo->m_size = repeat * pInfoArray[0].m_nfd.NativeSize();
-                }
+                repeat = GET_UNALIGNED_VAL32((byte*)pVal + 2);
             }
+        }
+        else
+        {
+            ConstGeneric::TryGetInlineArrayConstLength(pMT, &repeat);
+        }
+
+        if (repeat > 0)
+        {
+            pNativeLayoutInfo->m_size = repeat * pInfoArray[0].m_nfd.NativeSize();
         }
     }
     else

@@ -604,6 +604,9 @@ private:
 //        for all the types in the module
 //
 // See file:..\inc\corhdr.h#ManagedHeader for more on the layout of managed executable files.
+struct ExactGenericParamTable;
+struct TypeProjectionCacheEntry;
+
 class Module : public ModuleBase
 {
 #ifdef DACCESS_COMPILE
@@ -788,6 +791,12 @@ public:
 
     // Hashtable of instantiated methods and per-instantiation static methods
     PTR_InstMethodHashTable m_pInstMethodHashTable;
+
+    // Cached standard-ECMA-335 associated type metadata flags & projection cache
+    mdToken                 m_typeProjectionToken;
+    uint8_t                 m_associatedTypeFlags;
+    ExactGenericParamTable* m_exactGenericParamCache;
+    TypeProjectionCacheEntry* m_typeProjectionCache;
 
     // This is used by the Debugger. We need to store a dword
     // for a count of JMC functions. This is a count, not a pointer.

@@ -89,6 +89,7 @@ namespace Mono.Linker.Steps
         readonly HashSet<TypeDefinition> _entireTypesMarked;
         readonly Stack<IMemberDefinition> _reflectionVisibleMemberDataFlowStack = new();
         DynamicallyAccessedMembersTypeHierarchy? _dynamicallyAccessedMembersTypeHierarchy;
+        bool _markedPackMapResultCarriers;
 
         internal DynamicallyAccessedMembersTypeHierarchy DynamicallyAccessedMembersTypeHierarchy
         {
@@ -2259,6 +2260,40 @@ namespace Mono.Linker.Steps
             MarkCustomAttributes(type, new DependencyInfo(DependencyKind.CustomAttribute, type), typeOrigin);
             MarkSecurityDeclarations(type, new DependencyInfo(DependencyKind.CustomAttribute, type), typeOrigin);
 
+            // A kept type can serve as a static witness, associated type provider, inline-parameter provider, or const/pack carrier without being instantiated.
+            bool isConstOrPackCarrier = type.HasInterfaces && type.Interfaces.Any(static iface =>
+            {
+                TypeReference ifaceType = iface.InterfaceType.GetElementType();
+                return ifaceType.Namespace == "System.Runtime.CompilerServices" &&
+                    ifaceType.Name is "IConstUInt64" or "IConstNegative" or "IConstBool" or "ITypePack`1" or "IInlineParameters";
+            });
+            foreach (var method in type.Methods)
+            {
+                bool hasAssociatedTypeBindingAttr = method.IsStatic && method.HasCustomAttributes && method.CustomAttributes.Any(static attr =>
+                    attr.AttributeType.Namespace == "System.Runtime.CompilerServices" &&
+                    attr.AttributeType.Name == "AssociatedTypeBindingAttribute");
+                if (method.IsStatic && (
+                    (isConstOrPackCarrier && !method.IsConstructor) ||
+                    (method.Name == "<CreateScopedExtensionWitness>" && method.HasOverrides &&
+                     method.Overrides.Any(static slot =>
+                         slot.DeclaringType.GetElementType().Namespace == "System.Runtime.CompilerServices" &&
+                         slot.DeclaringType.GetElementType().Name == "IScopedExtensionWitness`1")) ||
+                    hasAssociatedTypeBindingAttr ||
+                    (method.HasCustomAttributes && method.CustomAttributes.Any(static attr =>
+                        attr.AttributeType.Namespace == "System.Runtime.CompilerServices" &&
+                        attr.AttributeType.Name == "TypeRuleSignatureAttribute"))))
+                {
+                    MarkMethod(method, new DependencyInfo(DependencyKind.MethodForSpecialType, type), typeOrigin);
+
+                    // PackMap descriptors declare a static 0-parameter generic [AssociatedTypeBinding] method;
+                    // preserve CoreLib's pack carrier types that the runtime can synthesize during projection.
+                    if (hasAssociatedTypeBindingAttr && !method.HasMetadataParameters() && method.HasGenericParameters)
+                    {
+                        MarkPackMapResultCarriers(typeOrigin);
+                    }
+                }
+            }
+
             if (type.IsMulticastDelegate())
             {
                 MarkMulticastDelegate(type, typeOrigin);
@@ -2957,6 +2992,33 @@ namespace Mono.Linker.Steps
             }
         }
 
+        void MarkPackMapResultCarriers(MessageOrigin origin)
+        {
+            if (_markedPackMapResultCarriers)
+                return;
+
+            _markedPackMapResultCarriers = true;
+
+            var coreLib = Context.TryResolve(PlatformAssemblies.CoreLib);
+            if (coreLib == null)
+                return;
+
+            static void MarkIfPresent(MarkStep step, ModuleDefinition module, string name, MessageOrigin origin)
+            {
+                TypeDefinition? carrier = module.GetType("System.Runtime.CompilerServices", name);
+                if (carrier != null)
+                    step.MarkType(carrier, new DependencyInfo(DependencyKind.TypeInAssembly, module), origin);
+            }
+
+            ModuleDefinition mainModule = coreLib.MainModule;
+            MarkIfPresent(this, mainModule, "TypePackEmpty", origin);
+            for (int arity = 1; arity <= 8; arity++)
+            {
+                MarkIfPresent(this, mainModule, $"TypePack`{arity}", origin);
+                MarkIfPresent(this, mainModule, $"RefTypePack`{arity}", origin);
+            }
+        }
+
         protected virtual void MarkMulticastDelegate(TypeDefinition type, MessageOrigin origin)
         {
             MarkMethodsIf(type.Methods, m => m.Name == ".ctor" || m.Name == "Invoke", new DependencyInfo(DependencyKind.MethodForSpecialType, type), origin);
@@ -3577,7 +3639,8 @@ namespace Mono.Linker.Steps
                 return false;
 
             foreach (var customAttribute in type.CustomAttributes)
-                if (customAttribute.AttributeType.IsTypeOf("System.Runtime.CompilerServices", "InlineArrayAttribute"))
+                if (customAttribute.AttributeType.IsTypeOf("System.Runtime.CompilerServices", "InlineArrayAttribute") ||
+                    customAttribute.AttributeType.IsTypeOf("System.Runtime.CompilerServices", "InlineArrayConstAttribute"))
                     return true;
 
             return false;

@@ -646,6 +646,7 @@ typedef enum CorMethodImpl
     miAggressiveInlining =   0x0100,   // Method should be inlined if possible.
     miNoOptimization     =   0x0040,   // Method may not be optimized.
     miAggressiveOptimization = 0x0200, // Method may contain hot code and should be aggressively optimized.
+    miNonSharedGeneric   =   0x0400,   // Prefer specialized code when the generic arguments are exact.
 
     miAsync              =   0x2000,   // Method requires async state machine rewrite.
 
@@ -655,7 +656,7 @@ typedef enum CorMethodImpl
     miUserMask           =   miManagedMask | miForwardRef | miPreserveSig |
                              miInternalCall | miSynchronized |
                              miNoInlining | miAggressiveInlining |
-                             miNoOptimization | miAggressiveOptimization | miAsync,
+                             miNoOptimization | miAggressiveOptimization | miNonSharedGeneric | miAsync,
 
     miMaxMethodImplVal   =   0xffff,   // Range check value
 } CorMethodImpl;
@@ -679,6 +680,7 @@ typedef enum CorMethodImpl
 #define IsMiAggressiveInlining(x)           ((x) & miAggressiveInlining)
 #define IsMiNoOptimization(x)               ((x) & miNoOptimization)
 #define IsMiAggressiveOptimization(x)       (((x) & (miAggressiveOptimization | miNoOptimization)) == miAggressiveOptimization)
+#define IsMiNonSharedGeneric(x)             ((x) & miNonSharedGeneric)
 #define IsMiAsync(x)                        ((x) & miAsync)
 
 // PinvokeMap attr bits, used by DefinePinvokeMap.
@@ -858,7 +860,6 @@ typedef uint8_t COR_SIGNATURE;
 typedef COR_SIGNATURE* PCOR_SIGNATURE;      // pointer to a cor sig.  Not void* so that
                                             // the bytes can be incremented easily
 typedef const COR_SIGNATURE* PCCOR_SIGNATURE;
-
 
 typedef const char * MDUTF8CSTR;
 typedef char * MDUTF8STR;

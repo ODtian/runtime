@@ -709,6 +709,11 @@ public:
                                               Loader::LoadFlag loadFlag = Loader::Load,
                                               BOOL *           pfUsesTypeForwarder = NULL);
 
+#ifndef DACCESS_COMPILE
+    // Inspect the original signature before approximating a generic argument.
+    static uint64_t ScanGenericArgument(ModuleBase *pModule, SigPointer sig, bool *pRecursive = nullptr);
+#endif
+
     // Resolve a name to a TypeDef
     // Return FALSE if operation failed (e.g. type does not exist)
     // *pfUsesTypeForwarder is set to TRUE if a type forwarder is found. It is never set to FALSE.
@@ -775,13 +780,13 @@ public:
     // For example, when sharing at reference types "object" and "Struct<object>"
     // both induce sets of compatible instantiations, e.g. when used to build types
     // "List<object>" and "List<Struct<object>>" respectively.
-    static BOOL IsSharableInstantiation(Instantiation inst);
+    static BOOL IsSharableInstantiation(Instantiation inst, uint64_t exactMask = 0);
 
     // Determine if it is normalized canonical generic instantiation.
     //      Dictionary<__Canon, __Canon> -> TRUE
     //      Dictionary<__Canon, int> -> TRUE
     //      Dictionary<__Canon, String> -> FALSE
-    static BOOL IsCanonicalGenericInstantiation(Instantiation inst);
+    static BOOL IsCanonicalGenericInstantiation(Instantiation inst, uint64_t exactMask = 0);
 
     // Determine if it is the entirely-canonical generic instantiation
     //      Dictionary<__Canon, __Canon> -> TRUE
