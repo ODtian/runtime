@@ -50,6 +50,7 @@
 #include "SatoriQueue.h"
 #include "SatoriPrefetchQueue.h"
 #include "SatoriWorkChunk.h"
+#include "SatoriReleases.inl"
 
 const int SatoriRegion::MAX_LARGE_OBJ_SIZE = Satori::REGION_SIZE_GRANULARITY - Satori::MIN_FREE_SIZE - offsetof(SatoriRegion, m_firstObject);
 size_t SatoriRegion::s_minFreeListCapacity = Satori::REGULAR_MIN_FREELIST_CAPACITY;
@@ -178,7 +179,7 @@ SatoriRegion* SatoriRegion::InitializeAt(SatoriPage* containingPage, size_t addr
     // the header itself (i.e. below BITMAP_START), otherwise it would corrupt live mark bits.
     // NB: this is not implied by the assert above - that one ties BITMAP_START to the location
     //     of the first object, it does not constrain the size of the header.
-    static_assert(offsetof(SatoriRegion, m_freeListTails) + sizeof(SatoriRegion::m_freeListTails) <= BITMAP_START * sizeof(size_t),
+    static_assert(offsetof(SatoriRegion, m_releaseMap) + sizeof(SatoriRegion::m_releaseMap) <= BITMAP_START * sizeof(size_t),
         "SatoriRegion header does not fit in the unused part of the mark bitmap.");
 
     // What the marker reads for every reference is on the first line of the header.
@@ -293,6 +294,7 @@ void SatoriRegion::ResetCardsForEphemeral()
 
 void SatoriRegion::MakeBlank()
 {
+    if (m_releaseMap) DetachReleases();
     _ASSERTE(NothingMarked());
     _ASSERTE(!m_staleEscapeMarks);
 
@@ -1783,6 +1785,7 @@ ThreadLocalCollectionOutcome SatoriRegion::ThreadLocalCollect(size_t allocBytes,
         // marking counted the survivors in m_objCount, planning will replace that with all that is live.
         uint32_t movableCount = (uint32_t)m_objCount;
 
+        if (HasReleases()) CaptureReleases(nullptr, 0, (FirstObject()->Start() - Start()) >> 3);
         size_t denseEnd = ThreadLocalPlan(&stayRuns);
         ThreadLocalUpdatePointers(&rootCache);
         ThreadLocalCompact(denseEnd, &stayRuns);
@@ -2623,6 +2626,13 @@ void SatoriRegion::ThreadLocalUpdatePointers(ThreadLocalRootCache* rootCache)
 
 void SatoriRegion::ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stayRuns)
 {
+    if (HasReleases()) ThreadLocalCompact<true>(denseEnd, stayRuns);
+    else ThreadLocalCompact<false>(denseEnd, stayRuns);
+}
+
+template <bool hasReleases>
+void SatoriRegion::ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stayRuns)
+{
     SatoriObject* s1;
     SatoriObject* s2 = FirstObject();
     SatoriObject* d1 = FirstObject();
@@ -2841,6 +2851,7 @@ void SatoriRegion::ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stay
         if (reloc)
         {
             lastSurvivorEnd = relocTargetEnd;
+            if (hasReleases) SlideReleases(s1->Start(), relocTarget, s2->Start() - s1->Start());
             // moving objects with syncblocks, thus the "- sizeof(size_t)" adjustment
             memmove(
                 (void*)(relocTarget - sizeof(size_t)),
@@ -3931,6 +3942,15 @@ void SatoriRegion::ClearFreeLists()
 
 void SatoriRegion::PreSweep()
 {
+    if (HasReleases()) PreSweep<true>();
+    else PreSweep<false>();
+}
+
+template <bool hasReleases>
+void SatoriRegion::PreSweep()
+{
+    SatoriReleaseGap gaps[MAX_RELEASE_GAPS];
+    int gapCount = hasReleases ? 0 : MAX_RELEASE_GAPS;
     // we should only sweep when we have marks
     _ASSERTE(HasMarksSet());
     _ASSERTE(!DoNotSweep());
@@ -3962,6 +3982,12 @@ void SatoriRegion::PreSweep()
         {
             size_t lastMarkedEnd = o->Start();
             o = SkipUnmarked(o);
+            if (gapCount < MAX_RELEASE_GAPS)
+            {
+                gaps[gapCount++] = { (uint32_t)((lastMarkedEnd - Start()) >> 3), (uint32_t)((o->Start() - Start()) >> 3) };
+                if (gapCount == MAX_RELEASE_GAPS)
+                    CaptureReleases(gaps, gapCount, gaps[gapCount - 1].limit + 1);
+            }
             size_t skipped = o->Start() - lastMarkedEnd;
             SatoriObject* free = SatoriObject::FormatAsFree(lastMarkedEnd, skipped);
             SetIndicesForObject(free, o->Start());
@@ -3998,6 +4024,8 @@ void SatoriRegion::PreSweep()
 
     _ASSERTE(o->Start() == objLimit || End() > objLimit);
 
+    if (gapCount && gapCount < MAX_RELEASE_GAPS)
+        CaptureReleases(gaps, gapCount, BITMAP_LENGTH * 64);
     this->m_hasFinalizables = finalizableBytes != 0;
     this->m_preSweptFinalizableBytes = (uint32_t)finalizableBytes;
     // planning that follows sees exactly whether live pinned objects keep the region in place.

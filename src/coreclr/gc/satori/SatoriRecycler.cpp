@@ -1992,6 +1992,9 @@ void SatoriRecycler::CollectBeforeOutOfMemory(size_t trimCount)
 
 void SatoriRecycler::CollectForced(int generation, bool blocking, bool compact, bool aggressive, gc_reason reason)
 {
+    // A forced request can be the last operation before the application
+    // becomes idle. With helpers disabled the caller has to finish it.
+    if (!blocking && MaxWorkers() == 0) blocking = true;
     size_t requestNumber = VolatileLoad(&m_gcStartSequence) + 1;
 
     CollectionRequest* blockingRequest = blocking ? &m_blockingRequests[generation - 1] : nullptr;
@@ -2041,7 +2044,13 @@ void SatoriRecycler::CollectForced(int generation, bool blocking, bool compact, 
             }
         }
 
-        TryStartGC(generation, reason);
+        if (TryStartGC(generation, reason) && !blocking)
+        {
+            // The caller may stop allocating before it puts anything on
+            // the work list. A worker leaving the last GC can still count
+            // as active, so leave an invite even when all workers are busy.
+            AskForHelp();
+        }
         if (!HelpOnce(/* waitForGC */ blocking) && blocking)
         {
             YieldProcessor();
@@ -6419,7 +6428,9 @@ void SatoriRecycler::RelocateRegion(SatoriRegion* relocationSource)
     }
 
     // allocate space for relocated objects
-    size_t dst = relocationTarget->Allocate(maxBytesToCopy, /*zeroInitialize*/ false);
+    bool hasReleases = relocationSource->HasReleases();
+    size_t dst = (!hasReleases || relocationTarget->PrepareReleases(relocationSource))
+        ? relocationTarget->Allocate(maxBytesToCopy, /*zeroInitialize*/ false) : 0;
     if (dst == 0)
     {
         // Restore the target's free span and keep the source intact for sweeping.
@@ -6490,12 +6501,17 @@ void SatoriRecycler::RelocateRegion(SatoriRegion* relocationSource)
     // otherwise sweep will update anyways.
     relocationTarget->SetOccupancy(relocationTarget->Occupancy(), relocationTarget->ObjCount() + objectsRelocated);
 
+    if (objectsRelocated > 0)
+    {
+        relocationSource->IsRelocated() = true;
+        if (hasReleases) relocationSource->RelocateReleases();
+    }
+
     // the target may yet have more space and be a target for more relocations.
     AddRelocationTarget(relocationTarget);
 
     if (objectsRelocated > 0)
     {
-        relocationSource->IsRelocated() = true;
         if (m_isIncrementalRelocation)
         {
             // Regular relocation updates all regions after relocating.
@@ -6572,8 +6588,11 @@ bool SatoriRecycler::RelocateRegionSplit(SatoriRegion* relocationSource, size_t 
     };
 
     // allocates the object in the largest span of the region, if that certainly fits it
+    bool hasReleases = relocationSource->HasReleases();
     auto allocInLargestSpan = [&](SatoriRegion* region, size_t size) -> size_t
     {
+        if (hasReleases && !region->PrepareReleases(relocationSource))
+            return 0;
         int32_t bucket = region->GetMaxFreeBucket();
         if (bucket < SatoriUtil::BucketForAlloc(size))
         {
@@ -6685,7 +6704,7 @@ bool SatoriRecycler::RelocateRegionSplit(SatoriRegion* relocationSource, size_t 
             finTarget = TryGetRelocationTarget(finBytes, /*existingRegionOnly*/ true);
             if (finTarget)
             {
-                finDst = finTarget->Allocate(finBytes, /*zeroInitialize*/ false);
+                finDst = (!hasReleases || finTarget->PrepareReleases(relocationSource)) ? finTarget->Allocate(finBytes, /*zeroInitialize*/ false) : 0;
                 if (!finDst)
                 {
                     finTarget->StopAllocating();
@@ -6766,7 +6785,7 @@ bool SatoriRecycler::RelocateRegionSplit(SatoriRegion* relocationSource, size_t 
                     SatoriRegion* restTarget = TryGetRelocationTarget(restSize, /*existingRegionOnly*/ false);
                     if (restTarget)
                     {
-                        dst = restTarget->Allocate(restSize, /*zeroInitialize*/ false);
+                        dst = (!hasReleases || restTarget->PrepareReleases(relocationSource)) ? restTarget->Allocate(restSize, /*zeroInitialize*/ false) : 0;
                         if (!dst)
                         {
                             restTarget->StopAllocating();
@@ -6856,6 +6875,14 @@ bool SatoriRecycler::RelocateRegionSplit(SatoriRegion* relocationSource, size_t 
         }
     }
 
+    // No registration moved on the failure path. All forwarding
+    // addresses are valid and all destinations are still exclusive here.
+    if (!failed && objectsRelocated > 0)
+    {
+        relocationSource->IsRelocated() = true;
+        if (hasReleases) relocationSource->RelocateReleases();
+    }
+
     for (int i = 0; i < targetCount; i++)
     {
         SatoriRegion* t = targets[i];
@@ -6874,7 +6901,6 @@ bool SatoriRecycler::RelocateRegionSplit(SatoriRegion* relocationSource, size_t 
     else if (objectsRelocated > 0)
     {
         SatoriRegion::NoteDeadBytes(relocationSource->Occupancy(), copied, relocationSource->SweptOccupancy());
-        relocationSource->IsRelocated() = true;
         m_relocatedRegions->Push(relocationSource);
     }
     else

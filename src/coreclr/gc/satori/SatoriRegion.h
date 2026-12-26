@@ -41,6 +41,7 @@ class SatoriObject;
 class SatoriAllocationContext;
 struct ThreadLocalRootCache;
 struct ThreadLocalStayRuns;
+struct SatoriReleaseMap;
 
 // The Region contains objects and their metadata.
 class SatoriRegion
@@ -58,6 +59,18 @@ public:
     static SatoriRegion* InitializeAt(SatoriPage* containingPage, size_t address, size_t regionSize, size_t committed, size_t used);
     void MakeBlank();
     bool ValidateBlank();
+
+    // A watch uses exactly the same bit position as the object mark.
+    SatoriReleaseMap* GetReleaseMap();
+    bool PrepareReleases(SatoriRegion* source);
+    bool HasReleases() { return VolatileLoadWithoutBarrier(&m_releaseMap) && HasReleaseEntries(); }
+    int32_t CancelRelease(size_t address);
+    struct SatoriReleaseGap { uint32_t first; uint32_t limit; };
+    static constexpr int MAX_RELEASE_GAPS = 16;
+    void CaptureReleases(const SatoriReleaseGap* gaps, int count, size_t suffix);
+    void DetachReleases();
+    void RelocateReleases();
+    void SlideReleases(size_t from, size_t to, size_t bytes);
 
     void RearmCardsForTenured();
     bool RearmCardsForStillTenured();
@@ -535,6 +548,8 @@ private:
             uint32_t m_freeListCapacities[Satori::FREELIST_COUNT];
             SatoriFreeListObject* m_freeLists[Satori::FREELIST_COUNT];
             SatoriFreeListObject* m_freeListTails[Satori::FREELIST_COUNT];
+            // Keep existing fields at their original offsets.
+            SatoriReleaseMap* m_releaseMap;
         };
     };
 
@@ -616,8 +631,18 @@ private:
     bool IsEscapedOrPinned(SatoriObject* o);
 
     bool ValidateIndexEmpty();
+    bool HasReleaseEntries();
 
-    template <bool updatePointers, bool individuallyPromoted, bool isEscapeTracking>
+    template <bool hasReleases>
+    void PreSweep();
+
+    template <bool hasReleases>
+    void ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stayRuns);
+
+    template <bool updatePointers, bool hasReleases>
+    bool Sweep();
+
+    template <bool updatePointers, bool individuallyPromoted, bool isEscapeTracking, bool hasReleases>
     bool Sweep();
 };
 
