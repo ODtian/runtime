@@ -338,11 +338,19 @@ FCIMPL0(int64_t, RhGetGCSegmentSize)
 }
 FCIMPLEND
 
+#if defined(FEATURE_SATORI_GC) && defined(TARGET_WINDOWS) && defined(TARGET_AMD64)
+extern "C" int64_t SatoriBufferAdjustment(gc_alloc_context*);
+extern "C" bool SatoriHasBatch(void*);
+#endif
+
 FCIMPL0(int64_t, RhGetAllocatedBytesForCurrentThread)
 {
     Thread *pThread = ThreadStore::GetCurrentThread();
     gc_alloc_context *ac = pThread->GetAllocContext();
     int64_t currentAllocated = ac->alloc_bytes + ac->alloc_bytes_uoh - (ac->alloc_limit - ac->alloc_ptr);
+#if defined(FEATURE_SATORI_GC) && defined(TARGET_WINDOWS) && defined(TARGET_AMD64)
+    currentAllocated += SatoriBufferAdjustment(ac);
+#endif
     return currentAllocated;
 }
 FCIMPLEND
@@ -734,6 +742,9 @@ EXTERN_C void QCALLTYPE RhAllocateNewObject(MethodTable* pEEType, uint32_t flags
 
     ASSERT(!pThread->IsDoNotTriggerGcSet());
 
+#if defined(FEATURE_SATORI_GC) && defined(TARGET_WINDOWS) && defined(TARGET_AMD64)
+    if (SatoriHasBatch(pEEType)) flags |= GC_ALLOC_DESTRUCTION;
+#endif
     *pResult = GcAllocInternal(pEEType, flags, 0, pThread);
 
     pThread->EnablePreemptiveMode();

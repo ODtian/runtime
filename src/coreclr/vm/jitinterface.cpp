@@ -5887,6 +5887,15 @@ CorInfoHelpFunc CEEInfo::getNewHelperStatic(MethodTable * pMT, bool * pHasSideEf
     STANDARD_VM_CONTRACT;
 
 
+#if defined(FEATURE_SATORI_GC) && defined(TARGET_WINDOWS) && defined(TARGET_AMD64)
+    // Helper selection can precede execution of the module initializer.
+    if (pMT->GetClass()->HasDestructionField())
+    {
+        *pHasSideEffects = true;
+        return CORINFO_HELP_NEWFAST;
+    }
+#endif
+
     // Slow helper is the default
     CorInfoHelpFunc helper = CORINFO_HELP_NEWFAST;
     BOOL hasFinalizer = pMT->HasFinalizer();

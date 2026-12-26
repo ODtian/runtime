@@ -363,7 +363,7 @@ namespace ILCompiler
             if (type.HasFinalizer)
                 return "RhpNewFinalizable";
 
-            return "RhpNewFast";
+            return type is MetadataType { HasDestructionField: true } ? "RhpNewChecked" : "RhpNewFast";
         }
     }
 }

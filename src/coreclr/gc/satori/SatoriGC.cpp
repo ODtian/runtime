@@ -966,7 +966,7 @@ void SatoriGC::EnumerateConfigurationValues(void* context, ConfigurationValueFun
 {
     GCConfig::EnumerateConfigurationValues(context, configurationValueFunc);
     configurationValueFunc(context, "SatoriGC", "SatoriGC", GCConfigurationType::Boolean, true);
-    configurationValueFunc(context, "SatoriReleaseNotifications", "SatoriReleaseNotifications", GCConfigurationType::Boolean, true);
+    configurationValueFunc(context, "SatoriDestruction", "SatoriDestruction", GCConfigurationType::Boolean, true);
 }
 
 bool SatoriGC::CheckEscapeSatoriRange(size_t dst, size_t src, size_t len)

@@ -34,6 +34,18 @@ class SatoriRegion;
 class SatoriRecycler;
 class SatoriObject;
 
+// The EE owns gc_alloc_context. Its two GC-private pointers are the
+// ordinary region and the per-thread state for other allocation streams.
+// The first two fields are also the x64 registered allocation fast path.
+struct SatoriBuffers
+{
+    size_t next, limit;
+    bool shared;
+    SatoriRegion* current;
+    SatoriRegion* large;
+    int64_t TailSlack() const { return (int64_t)(next - limit); }
+};
+
 class SatoriAllocationContext : public gc_alloc_context
 {
 public:
@@ -42,10 +54,25 @@ public:
         return (SatoriRegion*&)this->gc_reserved_1;
     }
 
-    SatoriRegion*& LargeRegion()
+    SatoriBuffers* Buffers() const { return (SatoriBuffers*)gc_reserved_2; }
+
+    // Only the allocating thread creates the association. GC workers
+    // reach it through the context being scanned, never their own TLS.
+    SatoriBuffers& BindBuffers();
+
+    SatoriRegion* LargeRegion() const
     {
-        return (SatoriRegion*&)this->gc_reserved_2;
+        return Buffers() ? Buffers()->large : nullptr;
     }
+
+    // alloc_bytes covers both refills. Precise queries discount unused space at both ends.
+    int64_t BufferAdjustment() const
+    {
+        auto* b = Buffers();
+        return b ? -b->TailSlack() : 0;
+    }
+
+    SatoriObject* FinishSharedTail();
 
     // stop allocating on all associated regions and optionally detach from the context.
     void Deactivate(SatoriRecycler* recycler, bool detach);

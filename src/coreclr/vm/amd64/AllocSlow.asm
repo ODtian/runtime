@@ -4,6 +4,9 @@
 include AsmMacros.inc
 include asmconstants.inc
 
+ifdef FEATURE_SATORI_GC
+EXTERN RhpNewChecked : PROC
+endif
 EXTERN RhpNewObject : PROC
 EXTERN RhpNewVariableSizeObject : PROC
 EXTERN RhpGcAllocMaybeFrozen : PROC
@@ -18,9 +21,12 @@ EXTERN g_global_alloc_context : QWORD
 ; Allocate non-array object, slow path.
 ;
 LEAF_ENTRY RhpNew, _TEXT
-
+ifdef FEATURE_SATORI_GC
+        jmp         near ptr RhpNewChecked
+else
         mov         rdx, 0
         jmp         RhpNewObject
+endif
 
 LEAF_END RhpNew, _TEXT
 

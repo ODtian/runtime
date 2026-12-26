@@ -290,6 +290,7 @@ inline void SatoriRegion::StopEscapeTracking()
 {
     if (IsEscapeTracking())
     {
+        if (m_releaseArea) CloseReleaseRuns();
         _ASSERTE(!IsPinnedByMark());
         ClearMarks();
 
@@ -313,6 +314,7 @@ inline void SatoriRegion::StopEscapeTracking()
 // vector registers and clearing the bitmap is relatively expensive.
 inline void SatoriRegion::StopEscapeTrackingFromBarrier()
 {
+    if (m_releaseArea) CloseReleaseRuns();
     _ASSERTE(IsEscapeTracking());
 
     // the flag must be set before ownership is cleared, so that concurrent marking,
@@ -731,11 +733,9 @@ inline void SatoriRegion::SweepPrefetchNext(SweepPrefetcher& prefetcher)
     SatoriUtil::Prefetch(ObjectForMarkBit(prefetcher.m_index, (int)bit));
 }
 
-template <bool updatePointers, bool individuallyPromoted, bool isEscapeTracking, bool hasReleases>
+template <bool updatePointers, bool individuallyPromoted, bool isEscapeTracking>
 bool SatoriRegion::Sweep()
 {
-    SatoriReleaseGap gaps[MAX_RELEASE_GAPS];
-    int gapCount = hasReleases ? 0 : MAX_RELEASE_GAPS;
     // we should only sweep when we have marks
     _ASSERTE(HasMarksSet());
     _ASSERTE(!DoNotSweep());
@@ -783,50 +783,26 @@ bool SatoriRegion::Sweep()
     bool hasUnmovable = false;
     SatoriObject* o = FirstObject();
     SweepPrefetcher prefetcher;
-    constexpr bool byWord = hasReleases && !isEscapeTracking;
-    if (!byWord) SweepPrefetchStart(prefetcher, o);
+    SweepPrefetchStart(prefetcher, o);
     SatoriRelocatedRefQueue<16> updateQueue;
-    SatoriPrefetchQueue<16> upcoming;
-    size_t word = 0;
-    size_t remaining = 0;
-    if (byWord)
-    {
-        int offset = o->GetMarkBitAndWord(&word);
-        remaining = m_bitmap[word] & (SIZE_MAX << offset);
-    }
     do
     {
-        size_t lastMarkedEnd = o->Start();
-        if (byWord)
+        if (!CheckAndClearMarked(o))
         {
-            // Reuse the prefetch traversal for sweeping. Keep the bitmap
-            // intact until the last lookup by CaptureReleases.
-            for (;;)
+            size_t lastMarkedEnd = o->Start();
+            o = SkipUnmarkedAndClear(o);
+            if (m_releaseArea)
             {
-                while (remaining == 0 && word < BITMAP_LENGTH) remaining = m_bitmap[++word];
-                if (!remaining)
+                size_t stop = CaptureGap(lastMarkedEnd,o->Start(),false);
+                if (stop < o->Start())
                 {
-                    o = upcoming.Pop();
-                    if (!o) o = (SatoriObject*)objLimit;
-                    break;
+                    // SkipUnmarkedAndClear consumed the following survivor's
+                    // mark. Restore it before resuming at the retained suffix.
+                    if (o->Start() < objLimit) SetMarked(o);
+                    o = (SatoriObject*)stop;
+                    if (stop == lastMarkedEnd) continue;
+                    ClearMarked(o);
                 }
-                DWORD bit;
-                BitScanForward64(&bit, remaining);
-                remaining &= remaining - 1;
-                o = upcoming.Push(ObjectForMarkBit(word, bit));
-                if (o) break;
-            }
-        }
-        if (byWord ? o->Start() != lastMarkedEnd : !CheckAndClearMarked(o))
-        {
-            if (!byWord) o = SkipUnmarkedAndClear(o);
-            // Handle sparse gaps directly. For a fragmented suffix use one
-            // bitmap intersection instead of a call for each dead object.
-            if (gapCount < MAX_RELEASE_GAPS)
-            {
-                gaps[gapCount++] = { (uint32_t)((lastMarkedEnd - Start()) >> 3), (uint32_t)((o->Start() - Start()) >> 3) };
-                if (gapCount == MAX_RELEASE_GAPS)
-                    CaptureReleases(gaps, gapCount, gaps[gapCount - 1].limit + 1);
             }
             size_t skipped = o->Start() - lastMarkedEnd;
             SatoriObject* free = SatoriObject::FormatAsFree(lastMarkedEnd, skipped);
@@ -841,7 +817,7 @@ bool SatoriRegion::Sweep()
         }
 
         _ASSERTE(!o->IsFree());
-        if (!byWord) SweepPrefetchAdvance(prefetcher, o);
+        SweepPrefetchAdvance(prefetcher, o);
 
         size_t size = o->Size();
         if (isEscapeTracking)
@@ -875,10 +851,6 @@ bool SatoriRegion::Sweep()
         o = (SatoriObject*)(o->Start() + size);
     } while (o->Start() < objLimit);
 
-    if (gapCount && gapCount < MAX_RELEASE_GAPS)
-        CaptureReleases(gaps, gapCount, BITMAP_LENGTH * 64);
-
-    if (byWord) ClearMarks();
     if (updatePointers)
     {
         updateQueue.Flush();
@@ -905,27 +877,21 @@ bool SatoriRegion::Sweep()
         cannotRecycle = true;
     }
 
+    if (m_releaseArea) FinishReleases(false);
     return cannotRecycle;
 }
 
 template <bool updatePointers>
 bool SatoriRegion::Sweep()
 {
-    // Select once per region so ordinary sweep loops have no watch checks.
-    return HasReleases() ? Sweep<updatePointers, true>() : Sweep<updatePointers, false>();
-}
-
-template <bool updatePointers, bool hasReleases>
-bool SatoriRegion::Sweep()
-{
     return
         this->m_individuallyPromoted ?
             this->IsEscapeTracking() ?
-                Sweep<updatePointers, true, true, hasReleases>() :
-                Sweep<updatePointers, true, false, hasReleases>() :
+                Sweep<updatePointers, true, true>() :
+                Sweep<updatePointers, true, false>() :
             this->IsEscapeTracking() ?
-                Sweep<updatePointers, false, true, hasReleases>() :
-                Sweep<updatePointers, false, false, hasReleases>();
+                Sweep<updatePointers, false, true>() :
+                Sweep<updatePointers, false, false>();
 }
 
 inline bool SatoriRegion::HasFinalizables()
@@ -1120,6 +1086,7 @@ inline void SatoriRegion::RebaselineUsableIfStale(size_t allocBytes)
 inline void SatoriRegion::DetachFromAlocatingOwnerRelease()
 {
     _ASSERTE(*m_allocatingOwnerAttachmentPoint == this);
+    if (HasReleaseArea()) RetireReleaseSpace();
 
     StopEscapeTracking();
 

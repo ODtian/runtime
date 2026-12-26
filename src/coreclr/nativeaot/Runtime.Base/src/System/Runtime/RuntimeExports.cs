@@ -51,7 +51,11 @@ namespace System.Runtime
             {
                 if (pEEType->IsFinalizable)
                     return InternalCalls.RhpNewFinalizable(pEEType);
+#if NATIVEAOT && TARGET_WINDOWS && TARGET_AMD64
+                return InternalCalls.RhpNewChecked(pEEType);
+#else
                 return InternalCalls.RhpNewFast(pEEType);
+#endif
             }
         }
 
@@ -115,7 +119,11 @@ namespace System.Runtime
             if (pEEType->IsFinalizable)
                 return (IntPtr)(delegate*<MethodTable*, object>)&InternalCalls.RhpNewFinalizable;
             else
+#if NATIVEAOT && TARGET_WINDOWS && TARGET_AMD64
+                return (IntPtr)(delegate*<MethodTable*, object>)&InternalCalls.RhpNewChecked;
+#else
                 return (IntPtr)(delegate*<MethodTable*, object>)&InternalCalls.RhpNewFast;
+#endif
         }
 
         public static unsafe object RhBox(MethodTable* pEEType, ref byte data)

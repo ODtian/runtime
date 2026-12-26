@@ -65,6 +65,12 @@ namespace System.Runtime
         //
         // internal calls for allocation
         //
+#if NATIVEAOT && TARGET_WINDOWS && TARGET_AMD64
+        [RuntimeImport(RuntimeLibrary, "RhpNewChecked")]
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        internal static extern unsafe object RhpNewChecked(MethodTable* pEEType);
+#endif
+
         [RuntimeImport(RuntimeLibrary, "RhpNewFast")]
         [MethodImpl(MethodImplOptions.InternalCall)]
         internal static extern unsafe object RhpNewFast(MethodTable* pEEType);  // BEWARE: not for finalizable objects!

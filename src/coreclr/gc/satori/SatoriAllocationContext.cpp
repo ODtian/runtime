@@ -34,7 +34,37 @@
 #include "SatoriObject.h"
 #include "SatoriObject.inl"
 
-class SatoriRecycler;
+#include "SatoriRecycler.h"
+
+extern "C" { thread_local SatoriBuffers t_releaseBump; }
+static_assert(offsetof(SatoriBuffers, next) == 0 && offsetof(SatoriBuffers, limit) == sizeof(size_t));
+
+SatoriBuffers& SatoriAllocationContext::BindBuffers()
+{
+    if (!gc_reserved_2)
+    {
+        t_releaseBump = {};
+        gc_reserved_2 = &t_releaseBump;
+    }
+    return *Buffers();
+}
+
+// Shared refills are independent reservations under m_regularAllocLock.
+// A separator below the objects makes even a completely used span parseable.
+// No thread may move the shared high bound back on behalf of an old refill.
+SatoriObject* SatoriAllocationContext::FinishSharedTail()
+{
+    auto& b = *Buffers();
+    _ASSERTE(b.current && b.shared);
+    size_t unused = b.next - b.limit;
+    SatoriObject* freeObj = SatoriObject::FormatAsFree(b.limit - Satori::MIN_FREE_SIZE, unused + Satori::MIN_FREE_SIZE);
+    b.current->DecrementUnfinishedAlloc();
+    alloc_bytes -= unused;
+    b.current = nullptr;
+    b.shared = false;
+    b.next = b.limit = 0;
+    return freeObj;
+}
 
 SatoriObject* SatoriAllocationContext::FinishAllocFromShared()
 {
@@ -54,6 +84,7 @@ SatoriObject* SatoriAllocationContext::FinishAllocFromShared()
 
 void SatoriAllocationContext::Deactivate(SatoriRecycler* recycler, bool detach)
 {
+    if (Buffers() && Buffers()->shared) FinishSharedTail();
     SatoriRegion* region = RegularRegion();
     if (region != nullptr)
     {
@@ -69,6 +100,10 @@ void SatoriAllocationContext::Deactivate(SatoriRecycler* recycler, bool detach)
             // the unused part of the allocation context is zeroed.
             region->StopAllocating(allocPtr, allocLimit);
         }
+
+        // A closed tail can be swept while the ordinary region stays
+        // attached. The collector alone decides whether to detach it.
+        if (region->HasReleaseArea()) region->RetireReleaseSpace();
 
         if (detach ||
             (region->SweepsSinceLastAllocation() > 2 && region->IsReuseCandidate()))
@@ -117,4 +152,4 @@ void SatoriAllocationContext::Deactivate(SatoriRecycler* recycler, bool detach)
 
         recycler->AddEphemeralRegion(region);
     }
- }
+}

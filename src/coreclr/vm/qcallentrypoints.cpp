@@ -20,6 +20,15 @@
 #include "commodule.h"
 #include "marshalnative.h"
 #include "nativelibrarynative.h"
+#if defined(FEATURE_SATORI_GC) && defined(TARGET_WINDOWS) && defined(TARGET_AMD64)
+extern "C" int32_t SatoriRegisterBatch(MethodTable*, unsigned, unsigned, unsigned, int32_t);
+extern "C" int32_t SatoriTakeReady(int32_t*, unsigned);
+extern "C" void SatoriFinishBatch(unsigned);
+extern "C" int32_t SatoriBatchCount(unsigned);
+extern "C" double SatoriBatchFillRatio(unsigned);
+extern "C" uint8_t* SatoriPeekBatch(unsigned, int32_t*);
+extern "C" void SatoriAdvanceBatch(unsigned, int32_t);
+#endif
 #include "comutilnative.h"
 #include "comsynchronizable.h"
 #include "floatdouble.h"
@@ -344,6 +353,15 @@ static const Entry s_QCall[] =
     DllImportEntry(GCInterface_EndNoGCRegion)
     DllImportEntry(GCInterface_AllocateNewArray)
     DllImportEntry(GCInterface_GetTotalMemory)
+#if defined(FEATURE_SATORI_GC) && defined(TARGET_WINDOWS) && defined(TARGET_AMD64)
+    DllImportEntry(SatoriRegisterBatch)
+    DllImportEntry(SatoriTakeReady)
+    DllImportEntry(SatoriFinishBatch)
+    DllImportEntry(SatoriBatchCount)
+    DllImportEntry(SatoriBatchFillRatio)
+    DllImportEntry(SatoriPeekBatch)
+    DllImportEntry(SatoriAdvanceBatch)
+#endif
     DllImportEntry(GCInterface_Collect)
     DllImportEntry(GCInterface_ReRegisterForFinalize)
     DllImportEntry(GCInterface_GetNextFinalizableObject)

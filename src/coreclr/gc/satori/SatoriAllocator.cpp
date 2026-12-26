@@ -36,6 +36,7 @@
 #include "SatoriPage.h"
 #include "SatoriPage.inl"
 #include "SatoriAllocator.h"
+#include "SatoriBatches.h"
 #include "SatoriRegion.h"
 #include "SatoriRegion.inl"
 #include "SatoriRegionQueue.h"
@@ -54,6 +55,15 @@ static void ZeroInitDirtyBody(size_t start, size_t end, size_t dirtyStart, size_
     {
         memset((void*)zeroFrom, 0, zeroUpTo - zeroFrom);
     }
+}
+
+// Like ordinary shared refills, clear a high buffer only after releasing
+// the allocator lock. Its last object borders an already live sync block.
+static void InitializeTail(SatoriRegion* region, SatoriObject* result, size_t size, size_t reserved)
+{
+    size_t top = result->Start() + size;
+    memset((void*)(top - reserved - sizeof(size_t)), 0, reserved);
+    region->SetIndicesForObject(result, top);
 }
 
 // Where threads on different processors start their search for free granules.
@@ -75,6 +85,7 @@ static size_t ProcessorHint()
 
 bool SatoriAllocator::Initialize(SatoriHeap* heap)
 {
+    SatoriBatches::Initialize(heap);
     m_heap = heap;
 
     int processorCount = (int)GCToOSInterface::GetTotalProcessorCount();
@@ -652,7 +663,7 @@ struct UnpublishedAllocatedBytes
 // NB: alloc_bytes also includes the unused remainder of the current allocation buffer, which is not counted here.
 static int64_t SmallAllocatedBytes(SatoriAllocationContext* context)
 {
-    return context->alloc_bytes - (context->alloc_limit - context->alloc_ptr);
+    return context->alloc_bytes - (context->alloc_limit - context->alloc_ptr) + context->BufferAdjustment();
 }
 
 // All bytes allocated in the context, precisely. (same as GC.GetAllocatedBytesForCurrentThread)
@@ -914,11 +925,23 @@ void SatoriAllocator::PublishAllocatedBytesOnThreadExit(SatoriAllocationContext*
     Interlocked::ExchangeAdd64(&m_deadThreadsAllocatedBytes, (size_t)AllocatedBytes(context));
     context->alloc_bytes = 0;
     context->alloc_bytes_uoh = 0;
+    context->gc_reserved_2 = nullptr;
 }
 
 Object* SatoriAllocator::Alloc(SatoriAllocationContext* context, size_t size, uint32_t flags)
 {
     size = ALIGN_UP(size, Satori::OBJECT_ALIGNMENT);
+    if (flags & GC_ALLOC_DESTRUCTION)
+    {
+        // A high-end refill is a regular allocation request. It selects
+        // neither a particular region nor an escape-tracking policy.
+        if (size >= Satori::LARGE_OBJECT_THRESHOLD)
+            return AllocLarge(context, size, flags | GC_ALLOC_LARGE_OBJECT_HEAP);
+
+        auto& b = context->BindBuffers();
+        if (b.current && !b.shared) b.current->CloseReleaseRuns();
+        return AllocRegular(context, size, flags);
+    }
 
     if ((flags & (GC_ALLOC_IMMORTAL | GC_ALLOC_PINNED_OBJECT_HEAP | GC_ALLOC_LARGE_OBJECT_HEAP)) == 0)
     {
@@ -1159,9 +1182,16 @@ FORCEINLINE void SatoriAllocator::CheckNoGcAllowanceBySize(SatoriAllocationConte
 
 SatoriObject* SatoriAllocator::AllocRegular(SatoriAllocationContext* context, size_t size, uint32_t flags)
 {
+    const bool tail = (flags & GC_ALLOC_DESTRUCTION) != 0;
     // before anything that may trigger a GC or poll, see CheckNoGcAllowance
     SatoriRecycler* recycler = m_heap->Recycler();
-    if (recycler->IsNoGcRegionActive())
+    if (tail && recycler->IsNoGcRegionActive())
+    {
+        // During a no-GC region a high refill takes just this object and
+        // never borrows from the slack pool held by the ordinary buffer.
+        CheckNoGcAllowanceBySize(context, size);
+    }
+    else if (recycler->IsNoGcRegionActive())
     {
         // When the current span can extend, or when closing it below refunds its unused bytes to this no-GC region,
         // only the additional bytes beyond alloc_limit are needed.
@@ -1198,7 +1228,11 @@ tryAgain:
         // If we continue from the same shared region, we will return the remainder, once we have the lock.
         // If not we will just leave the free obj unreturned. It is probably too small anyways.
         SatoriObject* freeObj = nullptr;
-        if (context->alloc_ptr != 0)
+        if (tail && context->Buffers()->shared)
+        {
+            freeObj = context->FinishSharedTail();
+        }
+        else if (!tail && context->alloc_ptr != 0)
         {
             if (recycler->IsNoGcRegionActive())
             {
@@ -1225,6 +1259,16 @@ tryAgain:
                 return AllocRegularShared(context, size, flags);
             }
         }
+
+        // The native policy chose a private region. A shared reservation
+        // from the other end cannot follow this thread to the new region.
+        if (tail && context->alloc_ptr)
+        {
+            if (recycler->IsNoGcRegionActive())
+                CloseNoGcSmallSpan(recycler, context->alloc_limit - context->alloc_ptr);
+            context->FinishAllocFromShared();
+        }
+        if (context->Buffers() && context->Buffers()->shared) context->FinishSharedTail();
     }
 
     SatoriRegion* region = context->RegularRegion();
@@ -1247,13 +1291,39 @@ tryAgain:
         if (region != nullptr)
         {
             _ASSERTE((size_t)context->alloc_limit == region->GetAllocStart());
-            size_t moreSpace = context->alloc_ptr + size - context->alloc_limit;
+            size_t moreSpace = tail ? size : context->alloc_ptr + size - context->alloc_limit;
             const size_t needed = moreSpace;
 
             // try allocate more to form a contiguous chunk to fit size
             size_t allocRemaining = region->GetTlgcAllocRemaining();
+            // Consume slack from the opposite end before testing the window
+            // or the free lists. Only actual progress reaches the GC decision.
+            if (moreSpace > allocRemaining && region->IsAllocating())
+            {
+                if (tail && context->alloc_ptr != context->alloc_limit)
+                {
+                    if (recycler->IsNoGcRegionActive())
+                        CloseNoGcSmallSpan(recycler, context->alloc_limit - context->alloc_ptr);
+                    region->ReturnFrontSlack(context);
+                }
+                else if (!tail && region->HasReleaseArea()) region->CloseReleaseRuns();
+                allocRemaining = region->GetTlgcAllocRemaining();
+            }
             if (moreSpace <= allocRemaining)
             {
+                if (tail)
+                {
+                    bool noGc = recycler->IsNoGcRegionActive();
+                    size_t amount = noGc ? size : min(allocRemaining, max(size, SatoriUtil::MinZeroInitSize()));
+                    SatoriObject* result = SatoriBatches::ReserveTail(region, context, size, amount, false);
+                    if (result)
+                    {
+                        InitializeTail(region, result, size, amount);
+                        if (noGc) recycler->ChargeNoGcAllowance(size, false);
+                        PublishAllocatedBytesIfNeeded(context, AllocationTickKind::Small, result, size);
+                    }
+                    return result;
+                }
                 bool zeroInitialize = !(flags & GC_ALLOC_ZEROING_OPTIONAL);
                 if (zeroInitialize)
                 {
@@ -1507,11 +1577,23 @@ tryAgain:
 
 SatoriObject* SatoriAllocator::AllocRegularShared(SatoriAllocationContext* context, size_t size, uint32_t flags)
 {
+    const bool tail = (flags & GC_ALLOC_DESTRUCTION) != 0;
     SatoriRegion* region = m_regularRegion;
     _ASSERTE(region == nullptr || region->IsAttachedToAllocatingOwner());
 
     while (true)
     {
+        // Both reservations can remain open on the same shared region.
+        // A different thread may have advanced the shared region meanwhile.
+        if (tail && context->alloc_ptr && ((SatoriObject*)context->alloc_ptr)->ContainingRegion() != region)
+        {
+            if (m_heap->Recycler()->IsNoGcRegionActive())
+                CloseNoGcSmallSpan(m_heap->Recycler(), context->alloc_limit - context->alloc_ptr);
+            context->FinishAllocFromShared();
+        }
+        if (auto* b = context->Buffers())
+            if (b->shared && b->current != region) context->FinishSharedTail();
+
         if (region != nullptr)
         {
             // get extra MIN_FREE_SIZE as other threads will allocate after us
@@ -1520,6 +1602,21 @@ SatoriObject* SatoriAllocator::AllocRegularShared(SatoriAllocationContext* conte
             size_t allocRemaining = region->GetAllocRemaining();
             if (allocRemaining >= moreSpace)
             {
+                if (tail)
+                {
+                    auto* recycler = m_heap->Recycler();
+                    bool noGc = recycler->IsNoGcRegionActive();
+                    if (!noGc) moreSpace = min(allocRemaining, ALIGN_UP(moreSpace, Satori::INDEX_GRANULARITY));
+                    SatoriObject* result = SatoriBatches::ReserveTail(region, context, size, moreSpace, true);
+                    m_regularAllocLock.Leave();
+                    if (result)
+                    {
+                        InitializeTail(region, result, size, moreSpace);
+                        if (noGc) recycler->ChargeNoGcAllowance(size, false);
+                        PublishAllocatedBytesIfNeeded(context, AllocationTickKind::Small, result, size);
+                    }
+                    return result;
+                }
                 // we have enough free space in the region to continue
                 bool zeroInitialize = !(flags & GC_ALLOC_ZEROING_OPTIONAL);
                 if (zeroInitialize)
@@ -1600,9 +1697,10 @@ SatoriObject* SatoriAllocator::AllocRegularShared(SatoriAllocationContext* conte
                 m_regularAllocLock.Leave();
 
                 context->alloc_ptr = (uint8_t*)result + size;
-                context->alloc_bytes += moreSpace;
-                // leave some space at the end for the free object
+                // A shared buffer ends with a parseable separator. It costs
+                // region space but is not a managed allocation by the thread.
                 moreSpace -= Satori::MIN_FREE_SIZE;
+                context->alloc_bytes += moreSpace;
                 context->alloc_limit = (uint8_t*)result + moreSpace;
                 if (noGcSeq != 0)
                 {
@@ -1799,7 +1897,9 @@ tryAgain:
             if (allocRemaining >= size)
             {
                 bool zeroInitialize = !(flags & GC_ALLOC_ZEROING_OPTIONAL);
-                SatoriObject* result = (SatoriObject*)region->Allocate(size, zeroInitialize);
+                SatoriObject* result = flags & GC_ALLOC_DESTRUCTION
+                    ? SatoriBatches::ReserveLargeTail(region, size)
+                    : (SatoriObject*)region->Allocate(size, zeroInitialize);
                 if (!result)
                 {
                     // OOM, nothing to undo
@@ -1820,6 +1920,8 @@ tryAgain:
 
                 // success
                 result->CleanSyncBlock();
+                if (flags & GC_ALLOC_DESTRUCTION)
+                    ZeroInitDirtyBody(result->Start(), result->Start() + size, result->Start(), result->Start() + size);
                 region->SetIndicesForObject(result, result->Start() + size);
 
                 OnLargeOrPinnedAllocated(context, flags, result, size);
@@ -1873,7 +1975,7 @@ tryAgain:
             _ASSERTE(region->NothingMarked());
         }
 
-        region->AttachToAllocatingOwner(&context->LargeRegion());
+        region->AttachToAllocatingOwner(&context->BindBuffers().large);
         region->SetGenerationRelease(1);
         region->ResetReusableForRelease();
     }
@@ -1894,7 +1996,17 @@ SatoriObject* SatoriAllocator::AllocLargeShared(SatoriAllocationContext* context
             {
                 // do not zero-initialize just yet, we will do that after leaving the lock.
                 size_t dirtyStart, dirtyEnd;
-                SatoriObject* result = (SatoriObject*)region->AllocateDirty(size, &dirtyStart, &dirtyEnd);
+                SatoriObject* result;
+                if (flags & GC_ALLOC_DESTRUCTION)
+                {
+                    result = SatoriBatches::ReserveLargeTail(region, size);
+                    dirtyStart = (size_t)result;
+                    dirtyEnd = dirtyStart + size;
+                }
+                else
+                {
+                    result = (SatoriObject*)region->AllocateDirty(size, &dirtyStart, &dirtyEnd);
+                }
                 if (!result)
                 {
                     //OOM, nothing to undo

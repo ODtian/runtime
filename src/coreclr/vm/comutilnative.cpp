@@ -851,6 +851,9 @@ FCIMPLEND
 **Arguments: None
 **Exceptions: None
 ==============================================================================*/
+#if defined(FEATURE_SATORI_GC) && defined(TARGET_WINDOWS) && defined(TARGET_AMD64)
+extern "C" int64_t SatoriBufferAdjustment(gc_alloc_context* context);
+#endif
 FCIMPL0(INT64, GCInterface::GetAllocatedBytesForCurrentThread)
 {
     FCALL_CONTRACT;
@@ -859,6 +862,9 @@ FCIMPL0(INT64, GCInterface::GetAllocatedBytesForCurrentThread)
     Thread *pThread = GetThread();
     gc_alloc_context* ac = &t_runtime_thread_locals.alloc_context.m_GCAllocContext;
     currentAllocated = ac->alloc_bytes + ac->alloc_bytes_uoh - (ac->alloc_limit - ac->alloc_ptr);
+#if defined(FEATURE_SATORI_GC) && defined(TARGET_WINDOWS) && defined(TARGET_AMD64)
+    currentAllocated += SatoriBufferAdjustment(ac);
+#endif
 
     return currentAllocated;
 }

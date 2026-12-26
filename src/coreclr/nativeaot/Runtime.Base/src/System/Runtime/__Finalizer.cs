@@ -50,6 +50,9 @@ namespace System.Runtime
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static unsafe uint DrainQueue()
         {
+#if SYSTEM_PRIVATE_CORELIB && TARGET_WINDOWS && TARGET_AMD64
+            DestructionBatches.RunFinalizers();
+#endif
             uint finalizerCount = 0;
             // Drain the queue of finalizable objects.
             object? target = null;

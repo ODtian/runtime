@@ -1992,9 +1992,6 @@ void SatoriRecycler::CollectBeforeOutOfMemory(size_t trimCount)
 
 void SatoriRecycler::CollectForced(int generation, bool blocking, bool compact, bool aggressive, gc_reason reason)
 {
-    // A forced request can be the last operation before the application
-    // becomes idle. With helpers disabled the caller has to finish it.
-    if (!blocking && MaxWorkers() == 0) blocking = true;
     size_t requestNumber = VolatileLoad(&m_gcStartSequence) + 1;
 
     CollectionRequest* blockingRequest = blocking ? &m_blockingRequests[generation - 1] : nullptr;
@@ -2044,13 +2041,7 @@ void SatoriRecycler::CollectForced(int generation, bool blocking, bool compact, 
             }
         }
 
-        if (TryStartGC(generation, reason) && !blocking)
-        {
-            // The caller may stop allocating before it puts anything on
-            // the work list. A worker leaving the last GC can still count
-            // as active, so leave an invite even when all workers are busy.
-            AskForHelp();
-        }
+        TryStartGC(generation, reason);
         if (!HelpOnce(/* waitForGC */ blocking) && blocking)
         {
             YieldProcessor();
@@ -6375,13 +6366,24 @@ void SatoriRecycler::RelocateRegion(SatoriRegion* relocationSource)
 
         if (liveBytes == 0)
         {
+            // The all-dead shortcut has no later sweep. Let the normal
+            // sweep process its single gap, including the retry case.
+            if (relocationSource->HasReleaseArea())
+            {
+                if (relocationSource->Sweep<false>()) AddRelocationTarget(relocationSource);
+                else FreeLogicallyEmptyRegion(relocationSource, false);
+                return;
+            }
             // nothing to copy and no live references to it to update.
             SatoriRegion::NoteDeadBytes(relocationSource->Occupancy(), 0, relocationSource->SweptOccupancy());
             FreeLogicallyEmptyRegion(relocationSource, /* hasMarks */ false);
             return;
         }
 
-        maxBytesToCopy = max(liveBytes, (size_t)Satori::MIN_FREELIST_CAPACITY);
+        // Keep capacity for undelivered records until the target is
+        // secured. A failed relocation leaves the source for normal sweep.
+        if (!relocationSource->HasReleaseArea() || relocationSource->IsPreSwept())
+            maxBytesToCopy = max(liveBytes, (size_t)Satori::MIN_FREELIST_CAPACITY);
         existingRegionOnly = false;
     }
 
@@ -6427,10 +6429,8 @@ void SatoriRecycler::RelocateRegion(SatoriRegion* relocationSource)
         }
     }
 
-    // allocate space for relocated objects
-    bool hasReleases = relocationSource->HasReleases();
-    size_t dst = (!hasReleases || relocationTarget->PrepareReleases(relocationSource))
-        ? relocationTarget->Allocate(maxBytesToCopy, /*zeroInitialize*/ false) : 0;
+    bool reserved = !relocationSource->HasReleaseArea() || relocationTarget->ReserveReleaseRanges(relocationSource);
+    size_t dst = reserved ? relocationTarget->Allocate(maxBytesToCopy, /*zeroInitialize*/ false) : 0;
     if (dst == 0)
     {
         // Restore the target's free span and keep the source intact for sweeping.
@@ -6458,9 +6458,13 @@ void SatoriRecycler::RelocateRegion(SatoriRegion* relocationSource)
     int32_t objectsRelocated = 0;
     SatoriRegion::SweepPrefetcher prefetcher;
     relocationSource->SweepPrefetchStart(prefetcher, o);
+    const bool capture = relocationSource->HasReleaseArea() && !relocationSource->IsPreSwept();
     do
     {
+        size_t unmarked = o->Start();
         o = relocationSource->SkipUnmarked(o);
+        if (capture && o->Start() != unmarked)
+            o = (SatoriObject*)relocationSource->CaptureGap(unmarked,o->Start(),false);
         if (o->Start() >= objLimit)
         {
             _ASSERTE(o->Start() == objLimit);
@@ -6501,17 +6505,16 @@ void SatoriRecycler::RelocateRegion(SatoriRegion* relocationSource)
     // otherwise sweep will update anyways.
     relocationTarget->SetOccupancy(relocationTarget->Occupancy(), relocationTarget->ObjCount() + objectsRelocated);
 
-    if (objectsRelocated > 0)
-    {
-        relocationSource->IsRelocated() = true;
-        if (hasReleases) relocationSource->RelocateReleases();
-    }
+    if (capture) relocationSource->FinishReleases(false);
+    if (relocationSource->HasReleaseArea())
+        relocationTarget->AdoptReleaseRange(relocationSource);
 
     // the target may yet have more space and be a target for more relocations.
     AddRelocationTarget(relocationTarget);
 
     if (objectsRelocated > 0)
     {
+        relocationSource->IsRelocated() = true;
         if (m_isIncrementalRelocation)
         {
             // Regular relocation updates all regions after relocating.
@@ -6565,6 +6568,11 @@ bool SatoriRecycler::RelocateRegionSplit(SatoriRegion* relocationSource, size_t 
     _ASSERTE(m_condemnedGeneration == 2);
     _ASSERTE(!m_isIncrementalRelocation);
 
+    // Splitting may roll back. Reclaim dead fields once, before any copies
+    // are made, and include records that did not fit in the live set.
+    if (relocationSource->HasReleaseArea() && !relocationSource->IsPreSwept())
+        relocationSource->PreSweep();
+
     const int MAX_TARGETS = 64;
     SatoriRegion* targets[MAX_TARGETS];
     int32_t targetObjects[MAX_TARGETS];
@@ -6588,11 +6596,8 @@ bool SatoriRecycler::RelocateRegionSplit(SatoriRegion* relocationSource, size_t 
     };
 
     // allocates the object in the largest span of the region, if that certainly fits it
-    bool hasReleases = relocationSource->HasReleases();
     auto allocInLargestSpan = [&](SatoriRegion* region, size_t size) -> size_t
     {
-        if (hasReleases && !region->PrepareReleases(relocationSource))
-            return 0;
         int32_t bucket = region->GetMaxFreeBucket();
         if (bucket < SatoriUtil::BucketForAlloc(size))
         {
@@ -6704,7 +6709,7 @@ bool SatoriRecycler::RelocateRegionSplit(SatoriRegion* relocationSource, size_t 
             finTarget = TryGetRelocationTarget(finBytes, /*existingRegionOnly*/ true);
             if (finTarget)
             {
-                finDst = (!hasReleases || finTarget->PrepareReleases(relocationSource)) ? finTarget->Allocate(finBytes, /*zeroInitialize*/ false) : 0;
+                finDst = finTarget->Allocate(finBytes, /*zeroInitialize*/ false);
                 if (!finDst)
                 {
                     finTarget->StopAllocating();
@@ -6785,7 +6790,7 @@ bool SatoriRecycler::RelocateRegionSplit(SatoriRegion* relocationSource, size_t 
                     SatoriRegion* restTarget = TryGetRelocationTarget(restSize, /*existingRegionOnly*/ false);
                     if (restTarget)
                     {
-                        dst = (!hasReleases || restTarget->PrepareReleases(relocationSource)) ? restTarget->Allocate(restSize, /*zeroInitialize*/ false) : 0;
+                        dst = restTarget->Allocate(restSize, /*zeroInitialize*/ false);
                         if (!dst)
                         {
                             restTarget->StopAllocating();
@@ -6836,6 +6841,9 @@ bool SatoriRecycler::RelocateRegionSplit(SatoriRegion* relocationSource, size_t 
         inRest ? target->StopAllocating(restDst) : target->StopAllocating();
     }
 
+    if (!failed && relocationSource->HasReleaseArea())
+        failed = !relocationSource->DistributeReleaseRanges();
+
     if (finTarget)
     {
         _ASSERTE(failed || finCopied == finBytes);
@@ -6863,24 +6871,14 @@ bool SatoriRecycler::RelocateRegionSplit(SatoriRegion* relocationSource, size_t 
             if (!copyRegion->DoNotSweep())
             {
                 copy->ClearMarked();
-                // A preswept target is not swept again and its references are updated only in the marked objects,
-                // thus the copy must not stay there as an object.
-                if (copyRegion->IsPreSwept())
-                {
-                    SatoriObject::FormatAsFree(copy->Start(), size);
-                }
             }
+            // Preswept targets update references only in marked objects.
+            // A release interval must not retain a duplicate payload either.
+            if (copyRegion->IsPreSwept() || copyRegion->HasReleaseArea())
+                SatoriObject::FormatAsFree(copy->Start(), size);
 
             u = (SatoriObject*)(u->Start() + size);
         }
-    }
-
-    // No registration moved on the failure path. All forwarding
-    // addresses are valid and all destinations are still exclusive here.
-    if (!failed && objectsRelocated > 0)
-    {
-        relocationSource->IsRelocated() = true;
-        if (hasReleases) relocationSource->RelocateReleases();
     }
 
     for (int i = 0; i < targetCount; i++)
@@ -6901,6 +6899,7 @@ bool SatoriRecycler::RelocateRegionSplit(SatoriRegion* relocationSource, size_t 
     else if (objectsRelocated > 0)
     {
         SatoriRegion::NoteDeadBytes(relocationSource->Occupancy(), copied, relocationSource->SweptOccupancy());
+        relocationSource->IsRelocated() = true;
         m_relocatedRegions->Push(relocationSource);
     }
     else

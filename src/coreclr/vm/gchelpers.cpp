@@ -1231,6 +1231,10 @@ void AllocateComClassObject(ComClassFactory* pComClsFac, OBJECTREF* ppRefClass)
 
 // AllocateObject will throw OutOfMemoryException so don't need to check
 // for NULL return value from it.
+#if defined(FEATURE_SATORI_GC) && defined(TARGET_WINDOWS) && defined(TARGET_AMD64)
+extern "C" bool SatoriHasBatch(void*);
+#endif
+
 OBJECTREF AllocateObject(MethodTable *pMT
                          , GC_ALLOC_FLAGS flags
 #ifdef FEATURE_COMINTEROP
@@ -1284,6 +1288,11 @@ OBJECTREF AllocateObject(MethodTable *pMT
         if (pMT->HasFinalizer())
             flags |= GC_ALLOC_FINALIZE;
 
+#if defined(FEATURE_SATORI_GC) && defined(TARGET_WINDOWS) && defined(TARGET_AMD64)
+        // Activator and reflection do not necessarily call the JIT helper.
+        if (pMT->GetClass()->HasDestructionField() && SatoriHasBatch(pMT))
+            flags |= GC_ALLOC_DESTRUCTION;
+#endif
         DWORD totalSize = pMT->GetBaseSize();
         if (totalSize >= LARGE_OBJECT_SIZE && totalSize >= GCHeapUtilities::GetGCHeap()->GetLOHThreshold())
             flags |= GC_ALLOC_LARGE_OBJECT_HEAP;

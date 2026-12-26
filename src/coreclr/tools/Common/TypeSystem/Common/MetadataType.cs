@@ -79,6 +79,23 @@ namespace Internal.TypeSystem
         /// </summary>
         public abstract bool IsSealed { get; }
 
+        public bool HasDestructionField
+        {
+            get
+            {
+                if (!IsSealed || IsValueType || !Context.Target.IsWindows || Context.Target.Architecture != TargetArchitecture.X64)
+                    return false;
+
+                foreach (FieldDesc member in GetFields())
+                {
+                    if (!member.IsStatic && member.FieldType.GetTypeDefinition() is MetadataType marker &&
+                        marker.Name == "Destruction`1"u8 && marker.Namespace == "System"u8 && marker.Module == Context.SystemModule)
+                        return true;
+                }
+                return false;
+            }
+        }
+
         /// <summary>
         /// Gets a value indicating whether the type is abstract and cannot be allocated.
         /// </summary>

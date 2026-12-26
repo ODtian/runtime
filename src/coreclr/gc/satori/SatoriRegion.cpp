@@ -50,7 +50,7 @@
 #include "SatoriQueue.h"
 #include "SatoriPrefetchQueue.h"
 #include "SatoriWorkChunk.h"
-#include "SatoriReleases.inl"
+#include "SatoriBatches.h"
 
 const int SatoriRegion::MAX_LARGE_OBJ_SIZE = Satori::REGION_SIZE_GRANULARITY - Satori::MIN_FREE_SIZE - offsetof(SatoriRegion, m_firstObject);
 size_t SatoriRegion::s_minFreeListCapacity = Satori::REGULAR_MIN_FREELIST_CAPACITY;
@@ -179,7 +179,7 @@ SatoriRegion* SatoriRegion::InitializeAt(SatoriPage* containingPage, size_t addr
     // the header itself (i.e. below BITMAP_START), otherwise it would corrupt live mark bits.
     // NB: this is not implied by the assert above - that one ties BITMAP_START to the location
     //     of the first object, it does not constrain the size of the header.
-    static_assert(offsetof(SatoriRegion, m_releaseMap) + sizeof(SatoriRegion::m_releaseMap) <= BITMAP_START * sizeof(size_t),
+    static_assert(offsetof(SatoriRegion, m_freeListTails) + sizeof(SatoriRegion::m_freeListTails) <= BITMAP_START * sizeof(size_t),
         "SatoriRegion header does not fit in the unused part of the mark bitmap.");
 
     // What the marker reads for every reference is on the first line of the header.
@@ -294,7 +294,6 @@ void SatoriRegion::ResetCardsForEphemeral()
 
 void SatoriRegion::MakeBlank()
 {
-    if (m_releaseMap) DetachReleases();
     _ASSERTE(NothingMarked());
     _ASSERTE(!m_staleEscapeMarks);
 
@@ -307,6 +306,8 @@ void SatoriRegion::MakeBlank()
         m_containingPage->WipeGroupsForRange(Start(), End());
     }
 
+    _ASSERTE(!m_releaseArea);
+    m_releaseArea = nullptr;
     m_ownerThreadTag = 0;
     m_escapeFunc = EscapeFn;
     m_generation = -1;
@@ -559,6 +560,7 @@ hasObj:
 
 void SatoriRegion::StopAllocating(size_t allocPtr, size_t zeroedEnd)
 {
+    if (m_releaseArea) CloseReleaseRuns();
     _ASSERTE(IsAllocating());
     _ASSERTE(allocPtr != 0);
     _ASSERTE(zeroedEnd <= m_allocStart);
@@ -606,6 +608,7 @@ void SatoriRegion::StopAllocating(size_t allocPtr, size_t zeroedEnd)
 
 void SatoriRegion::StopAllocating()
 {
+    if (m_releaseArea) CloseReleaseRuns();
     StopAllocating(m_allocStart);
 }
 
@@ -1114,9 +1117,11 @@ SatoriObject* SatoriRegion::FindObject(size_t location, SatoriObject* hint)
 
     location = min(location, Start() + Satori::REGION_SIZE_GRANULARITY);
 
-    // start search from the first object or after unparseable alloc gap
-    SatoriObject* o = (IsAllocating() && (location >= m_allocEnd)) ?
-                                 (SatoriObject*)m_allocEnd :
+    // Skip both uninitialized allocation buffers. For a descending
+    // allocation the next address is also the start of the first object.
+    size_t afterGap = IsAllocating() ? ReleaseStart() : 0;
+    SatoriObject* o = afterGap && location >= afterGap ?
+                                 (SatoriObject*)afterGap :
                                  FirstObject();
 
     if (hint != nullptr && hint->Start() > o->Start() && hint->Start() <= location)
@@ -1520,7 +1525,7 @@ bool SatoriRegion::CheckEscapeRange(size_t dst, size_t src, size_t len)
     gc_alloc_context* context = GCToEEInterface::GetAllocContext();
     _ASSERTE((SatoriRegion*)context->gc_reserved_1 == this);
     size_t allocGapStart = IsAllocating() ? (size_t)context->alloc_ptr : 0;
-    size_t allocGapEnd = IsAllocating() ? m_allocEnd : 0;
+    size_t allocGapEnd = IsAllocating() ? ReleaseStart() : 0;
 
     // hoisted out of the loop - EscapeRecursively does not change these, but the compiler
     // can't know that and would have to reload them on every iteration.
@@ -1785,10 +1790,18 @@ ThreadLocalCollectionOutcome SatoriRegion::ThreadLocalCollect(size_t allocBytes,
         // marking counted the survivors in m_objCount, planning will replace that with all that is live.
         uint32_t movableCount = (uint32_t)m_objCount;
 
-        if (HasReleases()) CaptureReleases(nullptr, 0, (FirstObject()->Start() - Start()) >> 3);
-        size_t denseEnd = ThreadLocalPlan(&stayRuns);
-        ThreadLocalUpdatePointers(&rootCache);
-        ThreadLocalCompact(denseEnd, &stayRuns);
+        // Survivors in a sealed interval are escaped and immovable.
+        // Satori may freely reuse the holes for ordinary allocations.
+        if (HasOpenReleases())
+        {
+            SatoriBatches::CollectLocal(this, &rootCache, &stayRuns);
+        }
+        else
+        {
+            size_t denseEnd = ThreadLocalPlan(&stayRuns);
+            ThreadLocalUpdatePointers(&rootCache);
+            ThreadLocalCompact(denseEnd, &stayRuns);
+        }
         _ASSERTE(m_occupancy <= occupancyBefore);
 
         // Every next collection will carry the escaped objects (they are walked) and these (they are also moved).
@@ -1912,7 +1925,7 @@ bool SatoriRegion::ThreadLocalMark(ThreadLocalRootCache* rootCache, size_t* loca
 #ifdef _DEBUG
     // Planning clears the index for junk-filling, so check the bounded-clearing invariant before that.
     size_t lastIndex = LocationToIndex(min(m_maxParseableEnd, Start() + Satori::REGION_SIZE_GRANULARITY));
-    for (size_t i = lastIndex + 1; i < Satori::INDEX_LENGTH + 2; i++)
+    for (size_t i = lastIndex + 1; i < (HasReleaseArea() ? LocationToIndex(LocalLimit()) : Satori::INDEX_LENGTH + 2); i++)
     {
         _ASSERTE(m_index[i] == 0);
     }
@@ -1974,7 +1987,15 @@ bool SatoriRegion::ThreadLocalMark(ThreadLocalRootCache* rootCache, size_t* loca
     // Only the part of the map that can have objects needs cleaning.
     size_t bitmapLimit = ParseableBitmapLimit();
     _ASSERTE(bitmapLimit >= BITMAP_START);
+    // An escaped run can cross into the search for the next mark on
+    // the other side of a dual region. There must be no stale end bits.
+    if (HasOpenReleases() && m_escapedSize) bitmapLimit = BITMAP_LENGTH;
     memset(&localStorage[BITMAP_START], 0, (bitmapLimit - BITMAP_START) * sizeof(size_t));
+    if (HasOpenReleases() && bitmapLimit != BITMAP_LENGTH)
+    {
+        size_t tail = (LocalLimit() - Start()) >> 9;
+        memset(&localStorage[tail],0,(BITMAP_LENGTH-tail)*sizeof(size_t));
+    }
     m_localBitmap = localStorage;
 
     // mark roots for the current stack
@@ -2129,7 +2150,7 @@ size_t SatoriRegion::ThreadLocalPlan(ThreadLocalStayRuns* stayRuns)
     size_t lastMarkedEnd = FirstObject()->Start();
     // Where to look for the next marked object - there are no marks between lastMarkedEnd and there.
     // Finding where the objects end often finds the next marked object as well, then the search for it does not go
-    // through the same part of the bitmap again. (see SkipEscapedThreadLocal) It can be End().
+    // through the same part of the bitmap again. (see SkipEscapedThreadLocal) It can be LocalLimit().
     size_t searchFrom;
     moveable = SkipUnmarkedThreadLocal(FirstObject());
     bool sawFree = false;
@@ -2167,11 +2188,13 @@ size_t SatoriRegion::ThreadLocalPlan(ThreadLocalStayRuns* stayRuns)
 #endif
 
         lastMarkedEnd = denseEnd;
-        moveable = searchFrom < End() ? SkipUnmarkedThreadLocal((SatoriObject*)searchFrom) : (SatoriObject*)End();
+        moveable = searchFrom < LocalLimit() ? SkipUnmarkedThreadLocal((SatoriObject*)searchFrom) : (SatoriObject*)LocalLimit();
     }
 
     while (true)
     {
+        if (m_releaseArea && moveable->Start() > lastMarkedEnd && HasFrontReleases())
+            moveable = (SatoriObject*)CaptureGap(lastMarkedEnd,moveable->Start(),true);
         size_t skipped = moveable->Start() - lastMarkedEnd;
         if (skipped)
         {
@@ -2185,10 +2208,10 @@ size_t SatoriRegion::ThreadLocalPlan(ThreadLocalStayRuns* stayRuns)
             SatoriObject::FormatAsFree(lastMarkedEnd, skipped);
         }
 
-        if (moveable->Start() >= End())
+        if (moveable->Start() >= LocalLimit())
         {
             // nothing left to move
-            _ASSERTE(moveable->Start() == End());
+            _ASSERTE(moveable->Start() == LocalLimit());
             goto Exit;
         }
 
@@ -2203,7 +2226,7 @@ size_t SatoriRegion::ThreadLocalPlan(ThreadLocalStayRuns* stayRuns)
         }
 
         lastMarkedEnd = moveable->Start() + moveableSize;
-        moveable = searchFrom < End() ? SkipUnmarkedThreadLocal((SatoriObject*)searchFrom) : (SatoriObject*)End();
+        moveable = searchFrom < LocalLimit() ? SkipUnmarkedThreadLocal((SatoriObject*)searchFrom) : (SatoriObject*)LocalLimit();
     }
 
     while (true)
@@ -2212,7 +2235,7 @@ size_t SatoriRegion::ThreadLocalPlan(ThreadLocalStayRuns* stayRuns)
         dstStart = dstEnd;
         // where to look for the next unmovable, there are no marks between dstStart and there.
         size_t dstSearchFrom = dstStart;
-        while (dstStart < End())
+        while (dstStart < LocalLimit())
         {
             SatoriObject* unmovable = (SatoriObject*)dstStart;
             if (IsEscaped(unmovable))
@@ -2230,25 +2253,25 @@ size_t SatoriRegion::ThreadLocalPlan(ThreadLocalStayRuns* stayRuns)
             }
         }
 
-        if (dstStart >= End())
+        if (dstStart >= LocalLimit())
         {
             // no more space could be found
             goto Exit;
         }
 
         // dst end: skip until next unmovable
-        dstEnd = dstSearchFrom < End() ?
-            FindUnmovableThreadLocal(dstSearchFrom, End(), /* includePinned */ true) :
-            End();
+        dstEnd = dstSearchFrom < LocalLimit() ?
+            FindUnmovableThreadLocal(dstSearchFrom, LocalLimit(), /* includePinned */ true) :
+            LocalLimit();
 
 #ifdef _DEBUG
         {
             // the same by walking the objects
             size_t walkEnd = dstStart;
-            while (walkEnd < End() && !IsEscapedOrPinned((SatoriObject*)walkEnd))
+            while (walkEnd < LocalLimit() && !IsEscapedOrPinned((SatoriObject*)walkEnd))
             {
                 SatoriObject* next = ((SatoriObject*)walkEnd)->Next();
-                walkEnd = next->Start() < End() ? SkipUnmarkedThreadLocal(next)->Start() : End();
+                walkEnd = next->Start() < LocalLimit() ? SkipUnmarkedThreadLocal(next)->Start() : LocalLimit();
             }
 
             _ASSERTE(walkEnd == dstEnd);
@@ -2324,20 +2347,22 @@ size_t SatoriRegion::ThreadLocalPlan(ThreadLocalStayRuns* stayRuns)
             lastMarkedEnd = plannedEnd;
             while (true)
             {
-                moveable = searchFrom < End() ?
+                moveable = searchFrom < LocalLimit() ?
                     SkipUnmarkedThreadLocal((SatoriObject*)searchFrom) :
-                    (SatoriObject*)End();
+                    (SatoriObject*)LocalLimit();
 
+                if (m_releaseArea && moveable->Start() > lastMarkedEnd && HasFrontReleases())
+                    moveable = (SatoriObject*)CaptureGap(lastMarkedEnd,moveable->Start(),true);
                 size_t skipped = moveable->Start() - lastMarkedEnd;
                 if (skipped)
                 {
                     SatoriObject::FormatAsFree(lastMarkedEnd, skipped);
                 }
 
-                if (moveable->Start() >= End())
+                if (moveable->Start() >= LocalLimit())
                 {
                     // nothing left to move
-                    _ASSERTE(moveable->Start() == End());
+                    _ASSERTE(moveable->Start() == LocalLimit());
                     goto Exit;
                 }
 
@@ -2626,13 +2651,6 @@ void SatoriRegion::ThreadLocalUpdatePointers(ThreadLocalRootCache* rootCache)
 
 void SatoriRegion::ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stayRuns)
 {
-    if (HasReleases()) ThreadLocalCompact<true>(denseEnd, stayRuns);
-    else ThreadLocalCompact<false>(denseEnd, stayRuns);
-}
-
-template <bool hasReleases>
-void SatoriRegion::ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stayRuns)
-{
     SatoriObject* s1;
     SatoriObject* s2 = FirstObject();
     SatoriObject* d1 = FirstObject();
@@ -2644,7 +2662,7 @@ void SatoriRegion::ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stay
 
     size_t foundFree = 0;
     size_t oldMaxParseableEnd = m_maxParseableEnd;
-    bool skipSmallFragments = (End() - oldMaxParseableEnd) >= Satori::REGION_SIZE_GRANULARITY / 4;
+    bool skipSmallFragments = (LocalLimit() - oldMaxParseableEnd) >= Satori::REGION_SIZE_GRANULARITY / 4;
     size_t largeFreeInPrefix = 0;
 
     // we will be building new free lists
@@ -2675,12 +2693,12 @@ void SatoriRegion::ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stay
     }
 
     // when d1 reaches the end everything is copied or swept
-    while (d1->Start() < End())
+    while (d1->Start() < LocalLimit())
     {
         // find next relocatable object
         int32_t reloc = 0;
         // "Next" is ok here because we coalesce unmarked objs when planning.
-        for (s1 = s2; s1->Start() < End();)
+        for (s1 = s2; s1->Start() < LocalLimit();)
         {
             if (IsEscaped(s1))
             {
@@ -2715,7 +2733,7 @@ void SatoriRegion::ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stay
             {
                 // nothing at or after s1 has been moved or unmarked yet, the marks after the run are as planning saw them
                 _ASSERTE(runNext == runEnd ||
-                    runNext == (runEnd < End() ? SkipUnmarkedThreadLocal((SatoriObject*)runEnd)->Start() : End()));
+                    runNext == (runEnd < LocalLimit() ? SkipUnmarkedThreadLocal((SatoriObject*)runEnd)->Start() : LocalLimit()));
                 s1 = (SatoriObject*)runNext;
                 continue;
             }
@@ -2730,7 +2748,7 @@ void SatoriRegion::ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stay
             _ASSERTE(d1->Start() <= d2->Start());
             // NB: d2 is already at the end when nothing is marked after the escaped objects that were just skipped,
             //     on their own or at the end of a run.
-            if (d2->Start() < End())
+            if (d2->Start() < LocalLimit())
             {
                 d2 = SkipUnmarkedThreadLocal(d2);
             }
@@ -2744,7 +2762,7 @@ void SatoriRegion::ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stay
             {
                 size_t freeSpace = d2->Start() - d1->Start();
                 SatoriObject* freeObj = SatoriObject::FormatAsFree(d1->Start(), freeSpace);
-                if (d2->Start() < End())
+                if (d2->Start() < LocalLimit())
                 {
                     SetIndicesForObject(freeObj, d2->Start());
                     if (freeSpace >= SatoriUtil::MinZeroInitSize() + Satori::MIN_FREE_SIZE)
@@ -2820,7 +2838,7 @@ void SatoriRegion::ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stay
 
         // find the end of the run of relocatable objects with the same reloc distance (we can copy all at once)
         s2 = s1;
-        while (s2->Start() < End())
+        while (s2->Start() < LocalLimit())
         {
             if (reloc != s2->GetLocalReloc())
             {
@@ -2851,7 +2869,6 @@ void SatoriRegion::ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stay
         if (reloc)
         {
             lastSurvivorEnd = relocTargetEnd;
-            if (hasReleases) SlideReleases(s1->Start(), relocTarget, s2->Start() - s1->Start());
             // moving objects with syncblocks, thus the "- sizeof(size_t)" adjustment
             memmove(
                 (void*)(relocTarget - sizeof(size_t)),
@@ -2869,7 +2886,7 @@ void SatoriRegion::ThreadLocalCompact(size_t denseEnd, ThreadLocalStayRuns* stay
     VerifyIndexThreadLocal();
 #endif
 
-    _ASSERTE((Satori::REGION_SIZE_GRANULARITY - offsetof(SatoriRegion, m_firstObject) - foundFree) == m_occupancy);
+    _ASSERTE((LocalLimit() - Start() - offsetof(SatoriRegion, m_firstObject) - foundFree) == m_occupancy);
 }
 
 #ifdef _DEBUG
@@ -3120,10 +3137,10 @@ SatoriObject* SatoriRegion::SkipUnmarked(SatoriObject* from)
 
 SatoriObject* SatoriRegion::SkipUnmarkedThreadLocal(SatoriObject* from)
 {
-    _ASSERTE(from->Start() < End());
+    _ASSERTE(from->Start() < LocalLimit());
     if (from->Start() >= m_maxParseableEnd)
     {
-        return (SatoriObject*)End();
+        return (SatoriObject*)LocalLimit();
     }
 
     size_t* bitmap = m_bitmap;
@@ -3142,12 +3159,12 @@ SatoriObject* SatoriRegion::SkipUnmarkedThreadLocal(SatoriObject* from)
         if (bitmapIndex >= limit)
         {
 #ifdef _DEBUG
-            for (size_t i = limit; i < SatoriRegion::BITMAP_LENGTH; i++)
+            for (size_t i = limit; i < (LocalLimit() - Start()) / 512; i++)
             {
                 _ASSERTE(bitmap[i] == 0);
             }
 #endif
-            return (SatoriObject*)End();
+            return (SatoriObject*)LocalLimit();
         }
 
         BitScanForward64(&offset, bitmap[bitmapIndex]);
@@ -3168,8 +3185,8 @@ SatoriObject* SatoriRegion::SkipUnmarkedThreadLocal(SatoriObject* from)
 // A pinned object has a bit in the local bitmap at the same word as its mark. (the other bits there are the ends of objects)
 size_t SatoriRegion::FindUnmovableThreadLocal(size_t from, size_t to, bool includePinned)
 {
-    _ASSERTE(from < End());
-    _ASSERTE(from < to && to <= End());
+    _ASSERTE(from < LocalLimit());
+    _ASSERTE(from < to && to <= LocalLimit());
 
     size_t limit = min(ParseableBitmapLimit(), ((to - Start() - 1) >> 9) + 1);
     size_t bitmapIndex = (from >> 9) & (SatoriRegion::BITMAP_LENGTH - 1);
@@ -3195,7 +3212,7 @@ size_t SatoriRegion::FindUnmovableThreadLocal(size_t from, size_t to, bool inclu
         }
     }
 
-    return End();
+    return LocalLimit();
 }
 
 #if defined(_MSC_VER) && !defined(__clang__) && defined(HOST_ARM64)
@@ -3269,7 +3286,7 @@ bool SatoriRegion::StartsObjectAtEndOfRunThreadLocal(size_t lastBit, size_t* nex
 // there and does not need to go through the same part of the bitmap again.
 size_t SatoriRegion::SkipEscapedThreadLocal(size_t from, size_t* nextMarked)
 {
-    _ASSERTE(from < End());
+    _ASSERTE(from < LocalLimit());
     _ASSERTE(IsEscaped((SatoriObject*)from));
 
     size_t* bitmap = m_bitmap;
@@ -3293,12 +3310,12 @@ size_t SatoriRegion::SkipEscapedThreadLocal(size_t from, size_t* nextMarked)
         end -= sizeof(size_t);
     }
 
-    *nextMarked = nextMark == (size_t)-1 ? End() : Start() + (nextMark << 3);
+    *nextMarked = nextMark == (size_t)-1 ? LocalLimit() : Start() + (nextMark << 3);
 
 #ifdef _DEBUG
     // the same by walking the objects
     size_t walkEnd = from;
-    while (walkEnd < End() && IsEscaped((SatoriObject*)walkEnd))
+    while (walkEnd < LocalLimit() && IsEscaped((SatoriObject*)walkEnd))
     {
         _ASSERTE(IsAllMarked(walkEnd, ((SatoriObject*)walkEnd)->Size()));
         walkEnd += ((SatoriObject*)walkEnd)->Size();
@@ -3306,7 +3323,7 @@ size_t SatoriRegion::SkipEscapedThreadLocal(size_t from, size_t* nextMarked)
 
     _ASSERTE(walkEnd == end);
     // and the next marked object is what a search from the end finds
-    _ASSERTE(*nextMarked == (end < End() ? SkipUnmarkedThreadLocal((SatoriObject*)end)->Start() : End()));
+    _ASSERTE(*nextMarked == (end < LocalLimit() ? SkipUnmarkedThreadLocal((SatoriObject*)end)->Start() : LocalLimit()));
 #endif
 
     return end;
@@ -3315,7 +3332,7 @@ size_t SatoriRegion::SkipEscapedThreadLocal(size_t from, size_t* nextMarked)
 // The size of a marked object. For an escaped object it is the size of the escaped objects that follow each other,
 // and the object is the first of them. (see SkipEscapedThreadLocal)
 // "searchFrom" gets where to look for the next marked object - there are no marks between the end of the object(s)
-// and there. It can be End().
+// and there. It can be LocalLimit().
 size_t SatoriRegion::MarkedSizeThreadLocal(SatoriObject* o, size_t* searchFrom)
 {
     if (IsEscaped(o))
@@ -3355,10 +3372,10 @@ bool SatoriRegion::IsAllMarked(size_t first, size_t length)
 // the run goes through those, one run of escaped objects at a time.
 //
 // "searchFrom" gets where to look for the next marked object after the run - there are no marks between the end
-// of the run and there. (see SkipEscapedThreadLocal) It can be End().
+// of the run and there. (see SkipEscapedThreadLocal) It can be LocalLimit().
 size_t SatoriRegion::SkipDenseThreadLocal(size_t from, int32_t* objCount, size_t* searchFrom)
 {
-    _ASSERTE(from < End());
+    _ASSERTE(from < LocalLimit());
     _ASSERTE(IsMarked((SatoriObject*)from));
 
     size_t* bitmap = m_bitmap;
@@ -3942,15 +3959,6 @@ void SatoriRegion::ClearFreeLists()
 
 void SatoriRegion::PreSweep()
 {
-    if (HasReleases()) PreSweep<true>();
-    else PreSweep<false>();
-}
-
-template <bool hasReleases>
-void SatoriRegion::PreSweep()
-{
-    SatoriReleaseGap gaps[MAX_RELEASE_GAPS];
-    int gapCount = hasReleases ? 0 : MAX_RELEASE_GAPS;
     // we should only sweep when we have marks
     _ASSERTE(HasMarksSet());
     _ASSERTE(!DoNotSweep());
@@ -3982,12 +3990,8 @@ void SatoriRegion::PreSweep()
         {
             size_t lastMarkedEnd = o->Start();
             o = SkipUnmarked(o);
-            if (gapCount < MAX_RELEASE_GAPS)
-            {
-                gaps[gapCount++] = { (uint32_t)((lastMarkedEnd - Start()) >> 3), (uint32_t)((o->Start() - Start()) >> 3) };
-                if (gapCount == MAX_RELEASE_GAPS)
-                    CaptureReleases(gaps, gapCount, gaps[gapCount - 1].limit + 1);
-            }
+            if (m_releaseArea) o = (SatoriObject*)CaptureGap(lastMarkedEnd,o->Start(),false);
+            if (o->Start() == lastMarkedEnd) continue; // undelivered prefix was marked for retry
             size_t skipped = o->Start() - lastMarkedEnd;
             SatoriObject* free = SatoriObject::FormatAsFree(lastMarkedEnd, skipped);
             SetIndicesForObject(free, o->Start());
@@ -4024,8 +4028,6 @@ void SatoriRegion::PreSweep()
 
     _ASSERTE(o->Start() == objLimit || End() > objLimit);
 
-    if (gapCount && gapCount < MAX_RELEASE_GAPS)
-        CaptureReleases(gaps, gapCount, BITMAP_LENGTH * 64);
     this->m_hasFinalizables = finalizableBytes != 0;
     this->m_preSweptFinalizableBytes = (uint32_t)finalizableBytes;
     // planning that follows sees exactly whether live pinned objects keep the region in place.
@@ -4033,6 +4035,7 @@ void SatoriRegion::PreSweep()
     this->m_maxParseableEnd = objLimit;
     SetOccupancy(occupancy, objCount);
     NoteDeadBytes(occupancyBefore, occupancy, sweptOccupancy);
+    if (m_releaseArea) FinishReleases(false);
     this->IsPreSwept() = true;
 }
 
@@ -4106,3 +4109,5 @@ void SatoriRegion::Verify(bool allowMarked)
         (Size() > Satori::REGION_SIZE_GRANULARITY) && (End() - o->Start()) < Satori::REGION_SIZE_GRANULARITY);
 #endif
 }
+
+#include "SatoriBatches.inl"

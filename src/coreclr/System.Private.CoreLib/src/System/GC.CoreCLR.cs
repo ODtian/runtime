@@ -333,6 +333,7 @@ namespace System
         [UnmanagedCallersOnly]
         private static unsafe uint RunFinalizers()
         {
+            DestructionBatches.RunFinalizers();
             Thread currentThread = Thread.CurrentThread;
 
             uint count = 0;

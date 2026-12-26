@@ -1359,6 +1359,18 @@ public:
         LIMITED_METHOD_CONTRACT;
         return m_VMFlags & VMFLAG_ISNESTED;
     }
+    bool HasDestructionField() const
+    {
+        LIMITED_METHOD_CONTRACT;
+        return (m_VMFlags & VMFLAG_DESTRUCTION_FIELD) != 0;
+    }
+
+    void SetHasDestructionField()
+    {
+        LIMITED_METHOD_CONTRACT;
+        m_VMFlags |= VMFLAG_DESTRUCTION_FIELD;
+    }
+
     BOOL HasFieldsWhichMustBeInited()
     {
         LIMITED_METHOD_CONTRACT;
@@ -1653,7 +1665,7 @@ public:
 #endif // FEATURE_METADATA_UPDATER
 
         VMFLAG_BIND_PARENT_SLOTS               = 0x00000008, // Approximate parent may have different code from the actual parent.
-        // VMFLAG_UNUSED                       = 0x00000010,
+        VMFLAG_DESTRUCTION_FIELD               = 0x00000010,
 
         VMFLAG_FIXED_ADDRESS_VT_STATICS        = 0x00000020, // Value type Statics in this class will be pinned
         VMFLAG_HASLAYOUT                       = 0x00000040,

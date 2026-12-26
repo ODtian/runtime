@@ -3082,6 +3082,35 @@ namespace System
         where T16 : allows ref struct
         where TResult : allows ref struct;
 
+    public readonly partial struct Destruction<T> where T : unmanaged
+    {
+        private readonly T _data;
+        public Destruction(T data) { throw null; }
+        public T Data { get { throw null; } }
+        [System.ObsoleteAttribute("Reserved for the compiler.", true)]
+        public static void InitializeManual<TResource>(System.RuntimeFieldHandle field) where TResource : class { }
+        [System.ObsoleteAttribute("Reserved for the compiler.", true)]
+        public static void InitializeAutomatic<TResource>(System.RuntimeFieldHandle field, System.RuntimeMethodHandle method) where TResource : class { }
+    }
+    [System.AttributeUsageAttribute(System.AttributeTargets.Class, Inherited = false)]
+    public sealed partial class ManualDestructionAttribute : System.Attribute
+    {
+        public ManualDestructionAttribute() { }
+        [System.ObsoleteAttribute("Reserved for the compiler.", true)]
+        public ManualDestructionAttribute(System.Type dataType) { }
+        public System.Type? DataType { get { throw null; } }
+    }
+    [System.Runtime.CompilerServices.InlineCallableAttribute]
+    public partial interface IDestructionAction<T> where T : unmanaged
+    {
+        void Invoke(scoped System.ReadOnlySpan<T> batch);
+    }
+    public static partial class DestructionQueue<TResource> where TResource : class
+    {
+        public static int Count { get { throw null; } }
+        public static double FillRatio { get { throw null; } }
+        public static int Consume<T, TAction>(int maxCount, scoped ref TAction action) where T : unmanaged where TAction : struct, System.IDestructionAction<T>, allows ref struct { throw null; }
+    }
     public static partial class GC
     {
         public static int MaxGeneration { get { throw null; } }

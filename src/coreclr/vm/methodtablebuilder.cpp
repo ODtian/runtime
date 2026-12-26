@@ -4596,6 +4596,15 @@ IS_VALUETYPE:
                         // Inherit instance attributes
                         EEClass * pFieldClass = pByValueClass->GetClass();
 
+#if defined(FEATURE_SATORI_GC) && defined(TARGET_WINDOWS) && defined(TARGET_AMD64)
+                        if (pByValueClass->HasInstantiation() && pByValueClass->GetModule()->IsSystem())
+                        {
+                            LPCUTF8 name, space;
+                            IfFailThrow(pByValueClass->GetMDImport()->GetNameOfTypeDef(pByValueClass->GetCl(), &name, &space));
+                            if (strcmp(name, "Destruction`1") == 0 && strcmp(space, "System") == 0)
+                                GetHalfBakedClass()->SetHasDestructionField();
+                        }
+#endif
                         if (pFieldClass->HasFieldsWhichMustBeInited())
                             SetHasFieldsWhichMustBeInited();
 

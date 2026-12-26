@@ -48,6 +48,59 @@ RhpNewFast_RarePath:
 LEAF_END_ALIGN64 RhpNewFast
 
 
+ifdef FEATURE_SATORI_GC
+EXTERN g_satoriBatches : QWORD
+EXTERN t_releaseBump : QWORD
+EXTERN _tls_index : DWORD
+
+;; Used for potentially destructible classes and dynamic allocation only.
+;; RhpNewFast, including its ordinary refill, is unchanged.
+LEAF_ENTRY RhpNewChecked, _TEXT
+        mov         r11, g_satoriBatches
+        test        r11, r11
+        jz          OrdinarySlow
+        mov         rdx, rcx
+        shr         rdx, 4
+        mov         r10, [r11]
+        mov         r11, [r11 + 8]
+ReleaseProbe:
+        and         rdx, r10
+        mov         r9, [r11 + rdx * 8]
+        test        r9, r9
+        jz          OrdinarySlow
+        inc         rdx
+        cmp         [r9], rcx
+        jne         ReleaseProbe
+        mov         r10d, SECTIONREL t_releaseBump
+        mov         r9d, [_tls_index]
+ifdef FEATURE_NATIVEAOT
+        mov         r11, gs:[_tls_array]
+else
+        mov         r11, gs:[OFFSET__TEB__ThreadLocalStoragePointer]
+endif
+        add         r10, [r11 + r9 * 8]
+        mov         edx, [rcx + OFFSETOF__MethodTable__m_uBaseSize]
+        mov         rax, [r10]
+        sub         rax, rdx
+        jc          ReleaseRefill
+        cmp         rax, [r10 + 8]
+        jb          ReleaseRefill
+        mov         [r10], rax
+        mov         [rax], rcx
+        ret
+ReleaseRefill:
+        mov         edx, 10000h ; GC_ALLOC_DESTRUCTION
+        jmp         near ptr RhpNewObject
+OrdinarySlow:
+ifdef FEATURE_NATIVEAOT
+        jmp         near ptr RhpNewFast
+else
+        xor         edx, edx
+        jmp         near ptr RhpNewObject
+endif
+LEAF_END RhpNewChecked, _TEXT
+endif
+
 ;; Allocate non-array object with finalizer
 ;;  RCX == MethodTable
 LEAF_ENTRY RhpNewFinalizable, _TEXT

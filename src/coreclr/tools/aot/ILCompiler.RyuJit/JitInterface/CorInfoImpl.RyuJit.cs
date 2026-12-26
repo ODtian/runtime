@@ -1140,6 +1140,12 @@ namespace Internal.JitInterface
 
             Debug.Assert(!type.IsString && !type.IsArray && !type.IsCanonicalDefinitionType(CanonicalFormKind.Any));
 
+            if (type is MetadataType { HasDestructionField: true })
+            {
+                pHasSideEffects = true;
+                return CorInfoHelpFunc.CORINFO_HELP_NEWFAST;
+            }
+
             pHasSideEffects = type.HasFinalizer;
 
             if (type.RequiresAlign8())
