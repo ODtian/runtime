@@ -1908,6 +1908,11 @@ bool CEEInfo::canAllocateOnStack(CORINFO_CLASS_HANDLE clsHnd)
 
     result = !pMT->HasFinalizer();
 
+#if defined(FEATURE_SATORI_GC) && defined(TARGET_WINDOWS) && defined(TARGET_AMD64)
+    // A non-escaping object still has an observable field at reclamation.
+    result &= !pMT->GetClass()->HasDestructionField();
+#endif
+
 #ifdef FEATURE_COMINTEROP
     result &= !pMT->IsComObjectType();
 #endif // FEATURE_COMINTEROP

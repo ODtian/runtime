@@ -598,6 +598,7 @@ size_t SatoriRegion::CaptureGap(size_t first, size_t limit, bool local)
         if (start >= stop) continue;
 
         size_t retry = limit;
+        void* blocked = nullptr;
         for (size_t at=start; at<stop;)
         {
             auto* o = (SatoriObject*)at;
@@ -610,9 +611,15 @@ size_t SatoriRegion::CaptureGap(size_t first, size_t limit, bool local)
                 if (area->batch.Copy(o)) continue;
                 if (!Lookup(o->RawGetMethodTable())) continue;
                 retry = o->Start();
+                blocked = o->RawGetMethodTable();
             }
-            else if (!Lookup(o->RawGetMethodTable())) continue;
-            // No page available. Keep the undelivered suffix for a later
+            else if (o->RawGetMethodTable() != blocked)
+            {
+                // Resume the gap walk after this marked run. A full manual
+                // queue must not pin another type's fields behind it.
+                break;
+            }
+            // Preserve only the undelivered run of this class for a later
             // collection, without retaining its outgoing references.
             o->ForEachObjectRef([](SatoriObject** ref) { *ref = nullptr; }, size);
             SetMarked(o);

@@ -2430,7 +2430,8 @@ namespace Internal.JitInterface
             Debug.Assert(!type.IsValueType);
             Debug.Assert(type.IsDefType);
 
-            bool result = !type.HasFinalizer;
+            // Keep stack allocation eligibility in sync with the VM.
+            bool result = !type.HasFinalizer && type is not MetadataType { HasDestructionField: true };
 
 #if READYTORUN
             if (!_compilation.IsInheritanceChainLayoutFixedInCurrentVersionBubble(type))
