@@ -454,6 +454,7 @@ void Module::Initialize(AllocMemTracker *pamTracker, LPCWSTR szName)
     m_InstMethodHashTableCrst.Init(CrstInstMethodHashTable, CRST_REENTRANCY);
     m_typeProjectionToken = mdTokenNil;
     m_associatedTypeFlags = 0;
+    m_exactGenericParamCache = NULL;
     m_typeProjectionCache = NULL;
     m_ISymUnmanagedReaderCrst.Init(CrstISymUnmanagedReader, CRST_DEBUGGER_THREAD);
 
@@ -731,6 +732,12 @@ void Module::Destruct()
     if (m_pILStubCache != NULL)
     {
         delete m_pILStubCache;
+    }
+
+    if (m_exactGenericParamCache != NULL)
+    {
+        delete[] reinterpret_cast<BYTE*>(m_exactGenericParamCache);
+        m_exactGenericParamCache = NULL;
     }
 
 

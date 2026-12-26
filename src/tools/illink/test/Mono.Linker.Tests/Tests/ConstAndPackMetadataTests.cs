@@ -34,6 +34,18 @@ namespace Mono.Linker.Tests
             var scopedRefAttrRef = new TypeReference("System.Runtime.CompilerServices", "ScopedRefAttribute", module, systemRuntimeScope);
             var scopedRefCtor = new MethodReference(".ctor", module.TypeSystem.Void, scopedRefAttrRef) { HasThis = true };
 
+            var exactParamAttrRef = new TypeReference("System.Runtime.CompilerServices", "ExactGenericParameterAttribute", module, systemRuntimeScope);
+            var exactParamCtor = new MethodReference(".ctor", module.TypeSystem.Void, exactParamAttrRef) { HasThis = true };
+
+            var refKindRef = new TypeReference("System.Runtime.CompilerServices", "RefKind", module, systemRuntimeScope) { IsValueType = true };
+            var projectionAttribute = new TypeReference("System.Runtime.CompilerServices", "InlineParameterAttribute", module, systemRuntimeScope);
+            var projectionCtor = new MethodReference(".ctor", module.TypeSystem.Void, projectionAttribute) { HasThis = true };
+            projectionCtor.Parameters.Add(new ParameterDefinition(refKindRef));
+
+            var inlineParamInfoRef = new TypeReference("System.Runtime.CompilerServices", "InlineParameterInfo", module, systemRuntimeScope) { IsValueType = true };
+            var iInlineParametersRef = new TypeReference("System.Runtime.CompilerServices", "IInlineParameters", module, systemRuntimeScope);
+            var iTypePackMapperRef = new TypeReference("System.Runtime.CompilerServices", "ITypePackMapper", module, systemRuntimeScope);
+
             var fixedBuf = new TypeDefinition("Test", "FixedBuf`2", TypeAttributes.Public | TypeAttributes.SequentialLayout | TypeAttributes.Sealed, valueTypeRef);
             var tElem = new GenericParameter("T", fixedBuf);
             var tLen = new GenericParameter("TLen", fixedBuf);
@@ -61,6 +73,35 @@ namespace Mono.Linker.Tests
             refCarrier.Fields.Add(scopedField);
             module.Types.Add(refCarrier);
 
+            var inlineCallable = new TypeDefinition("Test", "SampleInlineCallable", TypeAttributes.Public | TypeAttributes.SequentialLayout | TypeAttributes.Sealed, valueTypeRef);
+            inlineCallable.Interfaces.Add(new InterfaceImplementation(iInlineParametersRef));
+            inlineCallable.Interfaces.Add(new InterfaceImplementation(iTypePackMapperRef));
+
+            var getLength = new MethodDefinition("get_Length", MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig | MethodAttributes.SpecialName, intTypeRef);
+            inlineCallable.Methods.Add(getLength);
+
+            var getParam = new MethodDefinition("Get", MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig, inlineParamInfoRef);
+            getParam.Parameters.Add(new ParameterDefinition("index", ParameterAttributes.None, intTypeRef));
+            inlineCallable.Methods.Add(getParam);
+
+            var readProj = new MethodDefinition("Read", MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.HideBySig, module.TypeSystem.Void);
+            var readProjCa = new CustomAttribute(projectionCtor);
+            readProjCa.ConstructorArguments.Add(new CustomAttributeArgument(refKindRef, (byte)3));
+            readProj.CustomAttributes.Add(readProjCa);
+            inlineCallable.Methods.Add(readProj);
+
+            var mapMethod = new MethodDefinition("Map", MethodAttributes.Public | MethodAttributes.HideBySig | MethodAttributes.Virtual, module.TypeSystem.Object);
+            var mapTIn = new GenericParameter("TIn", mapMethod);
+            var mapTOut = new GenericParameter("TOut", mapMethod);
+            mapTIn.CustomAttributes.Add(new CustomAttribute(exactParamCtor));
+            mapTOut.CustomAttributes.Add(new CustomAttribute(exactParamCtor));
+            mapMethod.GenericParameters.Add(mapTIn);
+            mapMethod.GenericParameters.Add(mapTOut);
+            mapMethod.ReturnType = mapTOut;
+            mapMethod.Parameters.Add(new ParameterDefinition("ordinal", ParameterAttributes.None, intTypeRef));
+            inlineCallable.Methods.Add(mapMethod);
+            module.Types.Add(inlineCallable);
+
             using var bytes = new MemoryStream();
             module.Write(bytes);
             bytes.Position = 0;
@@ -80,6 +121,16 @@ namespace Mono.Linker.Tests
             Assert.NotNull(rtCarrier);
             var rtField = Assert.Single(rtCarrier.Fields, f => f.Name == "_scopedRef");
             Assert.Contains(rtField.CustomAttributes, a => a.AttributeType.Name == "ScopedRefAttribute");
+
+            var rtInline = roundTripped.GetType("Test.SampleInlineCallable");
+            Assert.NotNull(rtInline);
+            Assert.Contains(rtInline.Interfaces, i => i.InterfaceType.Name == "IInlineParameters");
+            Assert.Contains(rtInline.Interfaces, i => i.InterfaceType.Name == "ITypePackMapper");
+            var rtRead = Assert.Single(rtInline.Methods, m => m.Name == "Read");
+            Assert.Contains(rtRead.CustomAttributes, a => a.AttributeType.Name == "InlineParameterAttribute");
+            var rtMap = Assert.Single(rtInline.Methods, m => m.Name == "Map");
+            Assert.Contains(rtMap.GenericParameters[0].CustomAttributes, a => a.AttributeType.Name == "ExactGenericParameterAttribute");
+            Assert.Contains(rtMap.GenericParameters[1].CustomAttributes, a => a.AttributeType.Name == "ExactGenericParameterAttribute");
         }
     }
 }

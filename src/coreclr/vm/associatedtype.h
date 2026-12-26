@@ -14,6 +14,18 @@ struct TypeProjectionCacheEntry
     TypeProjectionCacheEntry* next;
 };
 
+struct ExactGenericParamEntry
+{
+    mdToken ownerToken;
+    uint64_t mask;
+};
+
+struct ExactGenericParamTable
+{
+    uint32_t count;
+    ExactGenericParamEntry entries[1];
+};
+
 class AssociatedType
 {
 public:
@@ -22,15 +34,24 @@ public:
     static mdToken GetTypeProjectionToken(Module* pModule);
 
     static uint64_t GetExactGenericParamMask(Module* pModule, mdToken ownerToken);
+    static bool TypeHandleInvolvesExactGenericParam(TypeHandle th);
+    static bool InstantiationInvolvesExactGenericParam(Instantiation inst);
+    static bool CallerMethodDefersOpenConstraintChecks(MethodDesc* pCallerForSecurity);
 
     static bool IsTypeProjectionToken(ModuleBase* pModule, mdToken token);
     static bool IsTypeProjectionSig(ModuleBase* pModule, PCCOR_SIGNATURE pSig, PCCOR_SIGNATURE pEndSig);
     static bool IsTypeProjectionSig(ModuleBase* pModule, SigPointer sig);
 
 #ifndef DACCESS_COMPILE
-    static TypeHandle TryResolveProjectionThrowing(TypeHandle receiver, TypeHandle descriptor, ClassLoadLevel level);
+    static TypeHandle TryResolveProjectionThrowing(
+        TypeHandle receiver,
+        TypeHandle descriptor,
+        ClassLoadLevel level,
+        ClassLoader::LoadTypesFlag fLoadTypes = ClassLoader::LoadTypes);
 
     static bool SignatureContainsTypeProjection(Module* pModule, SigPointer sig, bool isLocalSig);
+    static bool TypeSigContainsTypeProjection(Module* pModule, PCCOR_SIGNATURE pSig, ULONG cbSig);
+    static bool MethodSpecContainsTypeProjection(Module* pModule, PCCOR_SIGNATURE pMethodSpec, ULONG cbMethodSpec);
     static void NormalizeJitSignature(Module* pModule, SigPointer sig, const SigTypeContext* pTypeContext, bool isLocalSig, SigBuilder* pOut);
 
     static BOOL CompareTypeProjection(
@@ -49,6 +70,7 @@ public:
 #endif
 
 private:
+    static uint64_t GetDeclaredGenericMask(Module* pModule, mdToken ownerToken);
     static void EnsureModuleScanned(Module* pModule);
 };
 

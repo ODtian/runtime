@@ -3152,9 +3152,88 @@ public:
 
         return false;
     }
+
+    static bool DependsOnCurrentLoad(ModuleBase* pModule, mdToken token)
+    {
+        STANDARD_VM_CONTRACT;
+
+        // A : Base<B>, B : A is a cycle even when it is A that is
+        // requested first. Inspect the base definitions without loading B.
+        struct Definition { Module* module; mdTypeDef token; };
+        InlineSArray<Definition, 4> seen;
+        Definition def;
+        while (ClassLoader::ResolveTokenToTypeDefThrowing(pModule, token, &def.module, &def.token))
+        {
+            for (PendingTypeLoadHolder* current = t_pCurrent; current != nullptr; current = current->m_pPrevious)
+            {
+                const TypeKey* key = current->m_pEntry->GetTypeKey();
+                if (key->GetKind() == ELEMENT_TYPE_CLASS &&
+                    key->GetModule() == def.module && key->GetTypeToken() == def.token)
+                    return true;
+            }
+
+            if (!def.module->LookupTypeDef(def.token).IsNull())
+                break;
+            for (COUNT_T i = 0; i < seen.GetCount(); ++i)
+                if (seen[i].module == def.module && seen[i].token == def.token)
+                    ThrowHR(COR_E_TYPELOAD);
+            seen.Append(def);
+
+            IMDInternalImport* import = def.module->GetMDImport();
+            IfFailThrow(import->GetTypeDefProps(def.token, nullptr, &token));
+            if (IsNilToken(token))
+                break;
+            if (TypeFromToken(token) == mdtTypeSpec && import->GetTypeDefRefTokenInTypeSpec(token, &token) != S_OK)
+                ThrowHR(COR_E_BADIMAGEFORMAT);
+            pModule = def.module;
+        }
+        return false;
+    }
 };
 
 thread_local PendingTypeLoadHolder * PendingTypeLoadHolder::t_pCurrent = NULL;
+
+// Track variables even inside e.g. Base<Node<!0>>. Optionally check for
+// cycles before loading named arguments: a TypeDef can be reached again
+// through a different instantiation, so comparing complete TypeKeys is too late.
+uint64_t ClassLoader::ScanGenericArgument(ModuleBase *pModule, SigPointer sig, bool *pRecursive)
+{
+    STANDARD_VM_CONTRACT;
+
+    CorElementType kind;
+    IfFailThrowBF(sig.GetElemType(&kind), BFA_BAD_SIGNATURE, pModule);
+    if (kind == ELEMENT_TYPE_VAR)
+    {
+        uint32_t index;
+        IfFailThrowBF(sig.GetData(&index), BFA_BAD_SIGNATURE, pModule);
+        return index < 64 ? uint64_t(1) << index : 0;
+    }
+    if (kind == ELEMENT_TYPE_ARRAY || kind == ELEMENT_TYPE_SZARRAY || kind == ELEMENT_TYPE_PTR)
+        return ScanGenericArgument(pModule, sig, pRecursive);
+
+    bool generic = kind == ELEMENT_TYPE_GENERICINST;
+    if (generic)
+        IfFailThrowBF(sig.GetElemType(&kind), BFA_BAD_SIGNATURE, pModule);
+    if (kind != ELEMENT_TYPE_CLASS && kind != ELEMENT_TYPE_VALUETYPE)
+        return 0;
+
+    mdToken token;
+    IfFailThrowBF(sig.GetToken(&token), BFA_BAD_SIGNATURE, pModule);
+    if (pRecursive != nullptr && !*pRecursive)
+        *pRecursive = PendingTypeLoadHolder::DependsOnCurrentLoad(pModule, token);
+    if (!generic)
+        return 0;
+
+    uint32_t count;
+    IfFailThrowBF(sig.GetData(&count), BFA_BAD_SIGNATURE, pModule);
+    uint64_t vars = 0;
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        vars |= ScanGenericArgument(pModule, sig, pRecursive);
+        IfFailThrowBF(sig.SkipExactlyOne(), BFA_BAD_SIGNATURE, pModule);
+    }
+    return vars;
+}
 
 //---------------------------------------------------------------------------------------
 //

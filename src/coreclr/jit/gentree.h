@@ -2995,6 +2995,7 @@ public:
     void InsertFieldLIR(Compiler* compiler, Use* insertAfter, GenTree* node, unsigned offset, var_types type);
 
     GenTree* SoleFieldOrThis();
+    GenTree* SoleZeroOffsetFieldOrThis();
 
     //--------------------------------------------------------------------------
     // Equals: Check if 2 FIELD_LIST nodes are equal.

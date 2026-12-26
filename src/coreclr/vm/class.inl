@@ -25,6 +25,7 @@ inline void EEClassOptionalFields::Init()
     LIMITED_METHOD_CONTRACT;
     m_pDictLayout = NULL;
     m_pVarianceInfo = NULL;
+    m_inheritedGenericMask = 0;
 #ifdef FEATURE_COMINTEROP
     m_pSparseVTableMap = NULL;
     m_pCoClassForIntf = TypeHandle();

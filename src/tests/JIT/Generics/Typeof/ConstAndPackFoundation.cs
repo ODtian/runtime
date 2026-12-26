@@ -842,6 +842,369 @@ public class ConstAndPackFoundation
         });
     }
 
+    private sealed class PackBox<T>
+    {
+        public TypePack<T> P;
+        public PackBox(T value) => P = new TypePack<T>(value);
+    }
+
+    private struct IdentityOrTagMapper : ITypePackMapper
+    {
+        public int Calls;
+        public int OrdinalSum;
+
+        public TOut Map<[ExactGenericParameter] TIn, [ExactGenericParameter] TOut>(int ordinal)
+            where TIn : allows ref struct
+            where TOut : allows ref struct
+        {
+            Calls++;
+            OrdinalSum += ordinal;
+            if (typeof(TOut) == typeof(int))
+            {
+                int val = (ordinal + 1) * 10 + (typeof(TIn) == typeof(string) ? 1 : typeof(TIn) == typeof(object) ? 2 : 3);
+                return Unsafe.As<int, TOut>(ref val);
+            }
+            if (typeof(TOut) == typeof(string))
+            {
+                string s = typeof(TIn).Name + "#" + ordinal;
+                return Unsafe.As<string, TOut>(ref s);
+            }
+            if (typeof(TOut) == typeof(object))
+            {
+                object o = (object)("obj:" + typeof(TIn).Name + "#" + ordinal);
+                return Unsafe.As<object, TOut>(ref o);
+            }
+            throw new InvalidOperationException();
+        }
+    }
+
+    private ref struct RefSpanMapper : ITypePackMapper
+    {
+        private Span<int> _backing;
+        public int Calls;
+
+        public RefSpanMapper(Span<int> backing)
+        {
+            _backing = backing;
+            Calls = 0;
+        }
+
+        public TOut Map<[ExactGenericParameter] TIn, [ExactGenericParameter] TOut>(int ordinal)
+            where TIn : allows ref struct
+            where TOut : allows ref struct
+        {
+            Calls++;
+            if (typeof(TOut) == typeof(Span<int>))
+            {
+                Span<int> slice = _backing.Slice(ordinal, 1);
+                return Unsafe.As<Span<int>, TOut>(ref slice);
+            }
+            if (typeof(TOut) == typeof(int))
+            {
+                int v = _backing[ordinal] + ordinal;
+                return Unsafe.As<int, TOut>(ref v);
+            }
+            throw new InvalidOperationException();
+        }
+    }
+
+    private struct IndexedTypeCollector : ITypePackIndexedVisitor
+    {
+        public List<string> Entries;
+        public void Visit<T>(int ordinal) where T : allows ref struct
+            => Entries.Add(ordinal + ":" + typeof(T).Name);
+    }
+
+    private struct IndexedValueMutator : ITypePackIndexedValueVisitor
+    {
+        public int Sum;
+        public void Visit<T>(int ordinal, scoped ref T item) where T : allows ref struct
+        {
+            if (typeof(T) == typeof(int))
+            {
+                ref int v = ref Unsafe.As<T, int>(ref item);
+                v += ordinal;
+                Sum += v;
+            }
+        }
+    }
+
+    private struct IndexedReadOnlyCollector : ITypePackIndexedReadOnlyVisitor
+    {
+        public int WeightedSum;
+        public void Visit<T>(int ordinal, scoped in T item) where T : allows ref struct
+        {
+            if (typeof(T) == typeof(int))
+                WeightedSum += ordinal * Unsafe.As<T, int>(ref Unsafe.AsRef(in item));
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (T elem, T mapped) SharedGenericPackHelper<T>(TypePack<T> p)
+    {
+        ref T r = ref TypePack<T>.ElementRef<T>(ref p, 0);
+        ref readonly T ro = ref TypePack<T>.ElementReadOnlyRef<T>(in p, 0);
+        Assert.True(Unsafe.AreSame(ref r, ref Unsafe.AsRef(in ro)));
+
+        var mapper = new IdentityOrTagMapper();
+        TypePack<T> selected = TypePack<T>.Select<TypePack<T>, IdentityOrTagMapper>(ref mapper, 0);
+        Assert.Equal(1, mapper.Calls);
+        return (r, selected.Item1);
+    }
+
+    private static void TestSharedGenericExactPackRegression()
+    {
+        // B1 regression: shared generic class/method holding & calling exact TypePack<T> with reference types
+        var sBox = new PackBox<string>("hello");
+        var oBox = new PackBox<object>(new object());
+        Assert.Equal("hello", sBox.P.Item1);
+        Assert.NotNull(oBox.P.Item1);
+
+        (string sElem, string sMapped) = SharedGenericPackHelper(sBox.P);
+        Assert.Equal("hello", sElem);
+        Assert.Equal("String#0", sMapped);
+
+        object marker = new object();
+        (object oElem, object oMapped) = SharedGenericPackHelper(new TypePack<object>(marker));
+        Assert.Same(marker, oElem);
+        Assert.Equal("obj:Object#0", oMapped);
+
+        // N4 metadata check: [ExactGenericParameter] on ElementRef / ElementReadOnlyRef
+        Assert.NotNull(typeof(ITypePack<>).GetMethod(nameof(ITypePack<TypePackEmpty>.ElementRef))!.GetGenericArguments()[0].GetCustomAttribute<ExactGenericParameterAttribute>());
+        Assert.NotNull(typeof(ITypePack<>).GetMethod(nameof(ITypePack<TypePackEmpty>.ElementReadOnlyRef))!.GetGenericArguments()[0].GetCustomAttribute<ExactGenericParameterAttribute>());
+        Assert.NotNull(typeof(TypePack<>).GetMethod("ElementRef")!.GetGenericArguments()[0].GetCustomAttribute<ExactGenericParameterAttribute>());
+        Assert.NotNull(typeof(RefTypePack<>).GetMethod("ElementRef")!.GetGenericArguments()[0].GetCustomAttribute<ExactGenericParameterAttribute>());
+        Assert.NotNull(typeof(RefPack<>).GetMethod("ElementRef")!.GetGenericArguments()[0].GetCustomAttribute<ExactGenericParameterAttribute>());
+        Assert.NotNull(typeof(ReadOnlyRefPack<>).GetMethod("ElementReadOnlyRef")!.GetGenericArguments()[0].GetCustomAttribute<ExactGenericParameterAttribute>());
+    }
+
+    private static void TestSelectIndexedAndElementRef()
+    {
+        // Select: 0, 1, 2, 7, 9 elements (TypePack)
+        var mapper = new IdentityOrTagMapper();
+        TypePackEmpty sel0 = TypePackEmpty.Select<TypePackEmpty, IdentityOrTagMapper>(ref mapper, 0);
+        Assert.Equal(0, mapper.Calls);
+        _ = sel0;
+
+        var sel1 = TypePack<string>.Select<TypePack<int>, IdentityOrTagMapper>(ref mapper, 0);
+        Assert.Equal(11, sel1.Item1);
+        Assert.Equal(1, mapper.Calls);
+
+        mapper = default;
+        var sel2 = TypePack<string, object>.Select<TypePack<int, string>, IdentityOrTagMapper>(ref mapper, 5);
+        Assert.Equal(61, sel2.Item1);
+        Assert.Equal("Object#6", sel2.Item2);
+        Assert.Equal(2, mapper.Calls);
+        Assert.Equal(11, mapper.OrdinalSum);
+
+        mapper = default;
+        var sel7 = TypePack<int, int, int, int, int, int, string>.Select<TypePack<int, int, int, int, int, int, int>, IdentityOrTagMapper>(ref mapper, 0);
+        Assert.Equal(13, sel7.Item1);
+        Assert.Equal(71, sel7.Item7);
+        Assert.Equal(7, mapper.Calls);
+        Assert.Equal(21, mapper.OrdinalSum);
+
+        mapper = default;
+        var sel9 = TypePack<int, int, int, int, int, int, int, TypePack<string, object>>
+            .Select<TypePack<int, int, int, int, int, int, int, TypePack<string, int>>, IdentityOrTagMapper>(ref mapper, 0);
+        Assert.Equal(13, sel9.Item1);
+        Assert.Equal(73, sel9.Item7);
+        Assert.Equal("String#7", sel9.Rest.Item1);
+        Assert.Equal(92, sel9.Rest.Item2);
+        Assert.Equal(9, mapper.Calls);
+        Assert.Equal(36, mapper.OrdinalSum);
+
+        // Select into RefTypePack with ref struct Span<int> elements (including 9-element TRest)
+        Span<int> backing = stackalloc int[] { 10, 20, 30, 40, 50, 60, 70, 80, 90 };
+        var refMapper = new RefSpanMapper(backing);
+        var refSel9 = TypePack<int, int, int, int, int, int, int, TypePack<int, int>>
+            .Select<RefTypePack<Span<int>, int, int, int, int, int, int, RefTypePack<Span<int>, int>>, RefSpanMapper>(ref refMapper, 0);
+        Assert.Equal(9, refMapper.Calls);
+        refSel9.Item1[0] = 111;
+        refSel9.Rest.Item1[0] = 888;
+        Assert.Equal(111, backing[0]);
+        Assert.Equal(888, backing[7]);
+        Assert.Equal(21, refSel9.Item2);
+        Assert.Equal(98, refSel9.Rest.Item2);
+
+        // Indexed ForEachType / ForEach / ForEachReadOnly across >7 TRest with non-zero offset
+        var idxTypes = new IndexedTypeCollector { Entries = new List<string>() };
+        TypePack<int, int, int, int, int, int, int, TypePack<string, object>>.ForEachType(ref idxTypes, 10);
+        Assert.Equal(9, idxTypes.Entries.Count);
+        Assert.Equal("10:Int32", idxTypes.Entries[0]);
+        Assert.Equal("17:String", idxTypes.Entries[7]);
+        Assert.Equal("18:Object", idxTypes.Entries[8]);
+
+        var numPack9 = new TypePack<int, int, int, int, int, int, int, TypePack<int, int>>(
+            1, 1, 1, 1, 1, 1, 1, new TypePack<int, int>(1, 1));
+        var idxMut = new IndexedValueMutator();
+        TypePack<int, int, int, int, int, int, int, TypePack<int, int>>.ForEach(ref numPack9, ref idxMut, 2);
+        Assert.Equal(3, numPack9.Item1);
+        Assert.Equal(10, numPack9.Rest.Item1);
+        Assert.Equal(11, numPack9.Rest.Item2);
+        Assert.Equal(63, idxMut.Sum);
+
+        var idxRo = new IndexedReadOnlyCollector();
+        TypePack<int, int, int, int, int, int, int, TypePack<int, int>>.ForEachReadOnly(in numPack9, ref idxRo, 1);
+        Assert.Equal(1 * 3 + 2 * 4 + 3 * 5 + 4 * 6 + 5 * 7 + 6 * 8 + 7 * 9 + 8 * 10 + 9 * 11, idxRo.WeightedSum);
+
+        // ElementRef & ElementReadOnlyRef: duplicates, ref struct, >7 TRest, OOB/negative, mismatch, ReadOnlyRefPack
+        var dup = new TypePack<int, int>(10, 20);
+        TypePack<int, int>.ElementRef<int>(ref dup, 0) = 100;
+        TypePack<int, int>.ElementRef<int>(ref dup, 1) = 200;
+        Assert.Equal(100, dup.Item1);
+        Assert.Equal(200, dup.Item2);
+        Assert.Equal(200, TypePack<int, int>.ElementReadOnlyRef<int>(in dup, 1));
+
+        Assert.Equal(11, TypePack<int, int, int, int, int, int, int, TypePack<int, int>>.ElementRef<int>(ref numPack9, 8));
+        Assert.Equal(11, TypePack<int, int, int, int, int, int, int, TypePack<int, int>>.ElementReadOnlyRef<int>(in numPack9, 8));
+
+        Span<int> s0 = stackalloc int[] { 5, 6 };
+        var rpSpan = new RefTypePack<Span<int>, string>(s0, "ok");
+        RefTypePack<Span<int>, string>.ElementRef<Span<int>>(ref rpSpan, 0)[1] = 66;
+        Assert.Equal(66, s0[1]);
+        Assert.Equal("ok", RefTypePack<Span<int>, string>.ElementReadOnlyRef<string>(in rpSpan, 1));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => { var p = new TypePack<int>(1); _ = TypePack<int>.ElementRef<int>(ref p, -1); });
+        Assert.Throws<ArgumentOutOfRangeException>(() => { var p = new TypePack<int>(1); _ = TypePack<int>.ElementRef<int>(ref p, 1); });
+        Assert.Throws<ArgumentOutOfRangeException>(() => { var p = default(TypePackEmpty); _ = TypePackEmpty.ElementRef<int>(ref p, 0); });
+        Assert.Throws<InvalidCastException>(() => { var p = new TypePack<string>("a"); _ = TypePack<string>.ElementRef<object>(ref p, 0); });
+        Assert.Throws<InvalidCastException>(() => { var p = new TypePack<int>(1); _ = TypePack<int>.ElementReadOnlyRef<long>(in p, 0); });
+
+        Assert.Throws<NotSupportedException>(() =>
+        {
+            int x = 7;
+            var rop = new ReadOnlyRefPack<int>(new ReadOnlyRef<int>(in x));
+            _ = ReadOnlyRefPack<int>.ElementRef<int>(ref rop, 0);
+        });
+        int yVal = 42;
+        var ropOk = new ReadOnlyRefPack<int>(new ReadOnlyRef<int>(in yVal));
+        Assert.Equal(42, ReadOnlyRefPack<int>.ElementReadOnlyRef<int>(in ropOk, 0));
+    }
+
+    private readonly struct SampleStructCallable : IInlineParameters
+    {
+        public static int Length => 2;
+        public static InlineParameterInfo Get(int index) => index switch
+        {
+            0 => new InlineParameterInfo(RefKind.Ref),
+            1 => new InlineParameterInfo(RefKind.In),
+            _ => throw new ArgumentOutOfRangeException(nameof(index)),
+        };
+    }
+
+    private sealed class SampleClassCallable : IInlineParameters
+    {
+        public static int Length => 1;
+        public static InlineParameterInfo Get(int index) => index == 0
+            ? new InlineParameterInfo(RefKind.RefReadOnlyParameter)
+            : throw new ArgumentOutOfRangeException(nameof(index));
+    }
+
+    private readonly ref struct SampleRefStructCallable : IInlineParameters
+    {
+        public static int Length => 1;
+        public static InlineParameterInfo Get(int index) => index == 0
+            ? new InlineParameterInfo(RefKind.Out)
+            : throw new ArgumentOutOfRangeException(nameof(index));
+    }
+
+    private static (int len, RefKind first) InspectParameters<TCallable>()
+        where TCallable : IInlineParameters, allows ref struct
+    {
+        InlineParameterList<TCallable> list = default;
+        return (list.Length, list[0].RefKind);
+    }
+
+    private static void TestInlineParameterMetadataContract()
+    {
+        // B2: InlineParameterAttribute has () and (RefKind) ctors & targets Method | Parameter
+        AttributeUsageAttribute projectionUsage = typeof(InlineParameterAttribute).GetCustomAttribute<AttributeUsageAttribute>()!;
+        Assert.Equal(AttributeTargets.Method | AttributeTargets.Parameter, projectionUsage.ValidOn);
+        Assert.False(projectionUsage.Inherited);
+        Assert.False(projectionUsage.AllowMultiple);
+        ConstructorInfo[] ctors = typeof(InlineParameterAttribute).GetConstructors();
+        Assert.Equal(2, ctors.Length);
+        Assert.Contains(ctors, c => c.GetParameters().Length == 0);
+        Assert.Contains(ctors, c => c.GetParameters() is [{ ParameterType: var pt }] && pt == typeof(RefKind));
+        Assert.Null(typeof(InlineParameterAttribute).GetProperty("ParameterCount"));
+        Assert.Equal(RefKind.None, new InlineParameterAttribute().RefKind);
+        Assert.Equal(RefKind.In, new InlineParameterAttribute(RefKind.In).RefKind);
+
+        var usage = typeof(InlineCallableAttribute).GetCustomAttribute<AttributeUsageAttribute>()!;
+        Assert.Equal(AttributeTargets.Interface, usage.ValidOn);
+        Assert.Null(typeof(InlineCallableAttribute).GetProperty("Parameters"));
+
+        // B3: IInlineParameters & InlineParameterList<TCallable> (struct, class, ref struct)
+        Assert.Equal((2, RefKind.Ref), InspectParameters<SampleStructCallable>());
+        InlineParameterList<SampleStructCallable> sList = default;
+        Assert.Equal(RefKind.In, sList[1].RefKind);
+        Assert.Equal((1, RefKind.RefReadOnlyParameter), InspectParameters<SampleClassCallable>());
+        Assert.Equal((1, RefKind.Out), InspectParameters<SampleRefStructCallable>());
+    }
+
+    private struct EmptyTag { }
+
+    [StructLayout(LayoutKind.Explicit, Size = 8)]
+    private struct LeadingPad4Int
+    {
+        [FieldOffset(4)] public int Value;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 16)]
+    private struct LeadingPad8Int
+    {
+        [FieldOffset(8)] public int Value;
+    }
+
+    private struct EmptyThenInt
+    {
+        public EmptyTag Pad;
+        public int Value;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static EmptyTag ReturnEmpty(EmptyTag e) => e;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int ConsumeLeadingPad4(LeadingPad4Int s) => s.Value;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static LeadingPad4Int MakeLeadingPad4(int x) => new LeadingPad4Int { Value = x };
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int ConsumeLeadingPad8(LeadingPad8Int s) => s.Value;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static LeadingPad8Int MakeLeadingPad8(int x) => new LeadingPad8Int { Value = x };
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int ConsumeEmptyThenInt(EmptyThenInt s) => s.Value;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static EmptyThenInt MakeEmptyThenInt(int x) => new EmptyThenInt { Pad = default, Value = x };
+
+    private static void TestJitEmptyAndLeadingPaddingStructPromotion()
+    {
+        EmptyTag e = ReturnEmpty(default);
+        _ = e;
+
+        for (int i = 1; i <= 5; i++)
+        {
+            LeadingPad4Int p4 = new LeadingPad4Int { Value = 0x12340000 + i };
+            Assert.Equal(0x12340000 + i, ConsumeLeadingPad4(p4));
+            Assert.Equal(0x56780000 + i, MakeLeadingPad4(0x56780000 + i).Value);
+
+            LeadingPad8Int p8 = new LeadingPad8Int { Value = 0x22330000 + i };
+            Assert.Equal(0x22330000 + i, ConsumeLeadingPad8(p8));
+            Assert.Equal(0x66770000 + i, MakeLeadingPad8(0x66770000 + i).Value);
+
+            EmptyThenInt et = new EmptyThenInt { Pad = default, Value = 0x33440000 + i };
+            Assert.Equal(0x33440000 + i, ConsumeEmptyThenInt(et));
+            Assert.Equal(0x77880000 + i, MakeEmptyThenInt(0x77880000 + i).Value);
+        }
+    }
+
     [Fact]
     public static void TestEntryPoint()
     {
@@ -850,5 +1213,9 @@ public class ConstAndPackFoundation
         TestRefsAndRefValueTuples();
         TestTypePacks();
         TestRefPacksAndReadOnlyRefPacks();
+        TestSharedGenericExactPackRegression();
+        TestSelectIndexedAndElementRef();
+        TestInlineParameterMetadataContract();
+        TestJitEmptyAndLeadingPaddingStructPromotion();
     }
 }

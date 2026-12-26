@@ -3,7 +3,7 @@
 
 namespace System.Runtime.CompilerServices
 {
-    /// <summary>Allows a lambda to implement an interface's Invoke method using a compiler-generated value type.</summary>
+    /// <summary>Allows lambdas and method groups to implement an interface's Invoke method using a compiler-generated callable type.</summary>
     [AttributeUsage(AttributeTargets.Interface, Inherited = false)]
     public sealed class InlineCallableAttribute : Attribute
     {

@@ -70,6 +70,8 @@ TypeHandle ClassLoader::CanonicalizeGenericArg(TypeHandle thGenericArg)
 
     for (DWORD i = 0; i < inst.GetNumArgs(); i++)
     {
+        if (inst[i].IsCanonicalSubtype())
+            return TRUE;
         if (i < 64 && (exactMask & (uint64_t(1) << i)) != 0)
             continue;
         if (CanonicalizeGenericArg(inst[i]).IsCanonicalSubtype())

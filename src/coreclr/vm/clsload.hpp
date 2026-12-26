@@ -709,6 +709,11 @@ public:
                                               Loader::LoadFlag loadFlag = Loader::Load,
                                               BOOL *           pfUsesTypeForwarder = NULL);
 
+#ifndef DACCESS_COMPILE
+    // Inspect the original signature before approximating a generic argument.
+    static uint64_t ScanGenericArgument(ModuleBase *pModule, SigPointer sig, bool *pRecursive = nullptr);
+#endif
+
     // Resolve a name to a TypeDef
     // Return FALSE if operation failed (e.g. type does not exist)
     // *pfUsesTypeForwarder is set to TRUE if a type forwarder is found. It is never set to FALSE.

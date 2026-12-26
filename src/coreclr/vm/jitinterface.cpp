@@ -1587,7 +1587,12 @@ void CEEInfo::getFieldInfo (CORINFO_RESOLVED_TOKEN * pResolvedToken,
             SigPointer sigptr(pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec);
 
             Module* targetModule = GetModule(pResolvedToken->tokenScope);
-            fieldTypeForSecurity = sigptr.GetTypeHandleThrowing(targetModule, &typeContext);
+            const ClassLoadLevel securityLoadLevel =
+                (AssociatedType::CallerMethodDefersOpenConstraintChecks(pCallerForSecurity) ||
+                 AssociatedType::TypeSigContainsTypeProjection(targetModule, pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec))
+                    ? CLASS_DEPENDENCIES_LOADED
+                    : CLASS_LOADED;
+            fieldTypeForSecurity = sigptr.GetTypeHandleThrowing(targetModule, &typeContext, ClassLoader::LoadTypes, securityLoadLevel);
 
             // typeHnd can be a variable type
             if (fieldTypeForSecurity.GetMethodTable() == NULL)
@@ -4929,7 +4934,13 @@ CorInfoIsAccessAllowedResult CEEInfo::canAccessClass(
         SigTypeContext::InitTypeContext(pCallerForSecurity, &typeContext);
 
         SigPointer sigptr(pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec);
-        pCalleeForSecurity = sigptr.GetTypeHandleThrowing(GetModule(pResolvedToken->tokenScope), &typeContext);
+        Module* targetModule = GetModule(pResolvedToken->tokenScope);
+        const ClassLoadLevel securityLoadLevel =
+            (AssociatedType::CallerMethodDefersOpenConstraintChecks(pCallerForSecurity) ||
+             AssociatedType::TypeSigContainsTypeProjection(targetModule, pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec))
+                ? CLASS_DEPENDENCIES_LOADED
+                : CLASS_LOADED;
+        pCalleeForSecurity = sigptr.GetTypeHandleThrowing(targetModule, &typeContext, ClassLoader::LoadTypes, securityLoadLevel);
     }
 
     while (pCalleeForSecurity.HasTypeParam())
@@ -5363,6 +5374,23 @@ void CEEInfo::getCallInfo(
             allowInstParam = FALSE;
         }
 
+        // If a shared-code call target involves [ExactGenericParameter], concrete runtime
+        // instantiations can be unshared (no class/method dictionary). Dispatch via a runtime
+        // code pointer lookup (MethodEntrySlot) instead of passing an unshared handle to shared code.
+        if (pResult->exactContextNeedsRuntimeLookup && !fIsStaticVirtualMethod && !pTargetMD->IsArray() && !pTargetMD->IsNoMetadata())
+        {
+            bool involvesExact =
+                AssociatedType::TypeHandleInvolvesExactGenericParam(exactType) ||
+                (pTargetMD->HasMethodInstantiation() &&
+                    (AssociatedType::GetExactGenericParamMask(pTargetMD->GetModule(), pTargetMD->GetMemberDef()) != 0 ||
+                     AssociatedType::InstantiationInvolvesExactGenericParam(pTargetMD->GetMethodInstantiation())));
+            if (involvesExact)
+            {
+                allowInstParam = FALSE;
+                fForceUseRuntimeLookup = TRUE;
+            }
+        }
+
         // Specialize non-virtual IL methods marked NonSharedGeneric when the exact declaring type is known.
         if (!exactType.IsTypeDesc() &&
             !exactType.IsSharedByGenericInstantiations() &&
@@ -5521,6 +5549,10 @@ void CEEInfo::getCallInfo(
         MethodDesc * pCalleeForSecurity = pMD;
 
         MethodDesc * pCallerForSecurity = GetMethodForSecurity(callerHandle); //Should this be the open MD?
+        CQuickBytes qbSecurityMethodArgs;
+        TypeHandle *securityMethodArgs = NULL;
+        uint32_t nSecurityMethodArgs = 0;
+        bool checkDeferredMethodArgs = false;
 
         if (pCallerForSecurity->HasClassOrMethodInstantiation())
         {
@@ -5529,6 +5561,15 @@ void CEEInfo::getCallInfo(
             SigTypeContext typeContext;
             SigTypeContext::InitTypeContext(pCallerForSecurity, &typeContext);
             _ASSERTE(!typeContext.IsEmpty());
+
+            Module* targetScopeModule = GetModule(pResolvedToken->tokenScope);
+            const bool deferOpenConstraints =
+                AssociatedType::CallerMethodDefersOpenConstraintChecks(pCallerForSecurity) ||
+                (pResolvedToken->pTypeSpec != NULL &&
+                 AssociatedType::TypeSigContainsTypeProjection(targetScopeModule, pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec)) ||
+                (pResolvedToken->pMethodSpec != NULL &&
+                 AssociatedType::MethodSpecContainsTypeProjection(targetScopeModule, pResolvedToken->pMethodSpec, pResolvedToken->cbMethodSpec));
+            const ClassLoadLevel securityLoadLevel = deferOpenConstraints ? CLASS_DEPENDENCIES_LOADED : CLASS_LOADED;
 
             //If the caller is generic, load the open type and resolve the token again.  Use that for the access
             //checks.  If we don't do this then we can't tell the difference between:
@@ -5540,7 +5581,8 @@ void CEEInfo::getCallInfo(
             if (pResolvedToken->pTypeSpec != NULL)
             {
                 SigPointer sigptr(pResolvedToken->pTypeSpec, pResolvedToken->cbTypeSpec);
-                calleeTypeForSecurity = sigptr.GetTypeHandleThrowing(GetModule(pResolvedToken->tokenScope), &typeContext);
+                calleeTypeForSecurity = sigptr.GetTypeHandleThrowing(
+                    GetModule(pResolvedToken->tokenScope), &typeContext, ClassLoader::LoadTypes, securityLoadLevel);
 
                 // typeHnd can be a variable type
                 if (calleeTypeForSecurity.GetMethodTable() == NULL)
@@ -5558,7 +5600,6 @@ void CEEInfo::getCallInfo(
             else if (pResolvedToken->pMethodSpec != NULL)
             {
                 uint32_t nGenericMethodArgs = 0;
-                CQuickBytes qbGenericMethodArgs;
                 TypeHandle *genericMethodArgs = NULL;
 
                 SigPointer sp(pResolvedToken->pMethodSpec, pResolvedToken->cbMethodSpec);
@@ -5577,20 +5618,44 @@ void CEEInfo::getCallInfo(
                     COMPlusThrowHR(COR_E_OVERFLOW);
                 }
 
-                genericMethodArgs = reinterpret_cast<TypeHandle *>(qbGenericMethodArgs.AllocThrows(cbAllocSize));
+                genericMethodArgs = reinterpret_cast<TypeHandle *>(qbSecurityMethodArgs.AllocThrows(cbAllocSize));
 
                 for (uint32_t i = 0; i < nGenericMethodArgs; i++)
                 {
-                    genericMethodArgs[i] = sp.GetTypeHandleThrowing(GetModule(pResolvedToken->tokenScope), &typeContext);
+                    genericMethodArgs[i] = sp.GetTypeHandleThrowing(
+                        GetModule(pResolvedToken->tokenScope), &typeContext, ClassLoader::LoadTypes, securityLoadLevel);
                     _ASSERTE (!genericMethodArgs[i].IsNull());
                     IfFailThrow(sp.SkipExactlyOne());
                 }
 
-                pCalleeForSecurity = MethodDesc::FindOrCreateAssociatedMethodDesc(pMD, calleeTypeForSecurity.GetMethodTable(), FALSE, Instantiation(genericMethodArgs, nGenericMethodArgs), FALSE);
+                if (deferOpenConstraints &&
+                    (MethodTable::ComputeContainsGenericVariables(Instantiation(genericMethodArgs, nGenericMethodArgs)) ||
+                     calleeTypeForSecurity.ContainsGenericVariables()))
+                {
+                    // Concrete instantiation constraints were already verified during token resolution.
+                    // Avoid building an open InstantiatedMethodDesc (which re-checks constraints against
+                    // unconstrained TypeVars); verify declaring-type/member visibility via CanAccess and
+                    // check each method type argument's accessibility explicitly below.
+                    pCalleeForSecurity = pMD->LoadTypicalMethodDefinition();
+                    securityMethodArgs = genericMethodArgs;
+                    nSecurityMethodArgs = nGenericMethodArgs;
+                    checkDeferredMethodArgs = true;
+                }
+                else
+                {
+                    pCalleeForSecurity = MethodDesc::FindOrCreateAssociatedMethodDesc(pMD, calleeTypeForSecurity.GetMethodTable(), FALSE, Instantiation(genericMethodArgs, nGenericMethodArgs), FALSE);
+                }
             }
             else if (pResolvedToken->pTypeSpec != NULL)
             {
-                pCalleeForSecurity = MethodDesc::FindOrCreateAssociatedMethodDesc(pMD, calleeTypeForSecurity.GetMethodTable(), FALSE, Instantiation(), TRUE);
+                if (deferOpenConstraints && calleeTypeForSecurity.ContainsGenericVariables())
+                {
+                    pCalleeForSecurity = pMD->LoadTypicalMethodDefinition();
+                }
+                else
+                {
+                    pCalleeForSecurity = MethodDesc::FindOrCreateAssociatedMethodDesc(pMD, calleeTypeForSecurity.GetMethodTable(), FALSE, Instantiation(), TRUE);
+                }
             }
         }
 
@@ -5629,6 +5694,26 @@ void CEEInfo::getCallInfo(
                                                      pCalleeForSecurity,
                                                      accessCheckOptions
                                                     );
+
+            if (canAccessMethod && checkDeferredMethodArgs)
+            {
+                for (uint32_t i = 0; i < nSecurityMethodArgs; i++)
+                {
+                    TypeHandle thArg = securityMethodArgs[i];
+                    MethodTable* pArgMT = thArg.GetMethodTableOfRootTypeParam();
+                    if (pArgMT == NULL)
+                        continue;
+
+                    if (!ClassLoader::CanAccessClass(&accessContext,
+                                                     pArgMT,
+                                                     thArg.GetAssembly(),
+                                                     accessCheckOptions))
+                    {
+                        canAccessMethod = FALSE;
+                        break;
+                    }
+                }
+            }
 
             // If we were allowed access to the exact method, but it is on a type that has a type parameter
             // (for instance an array), we need to ensure that we also have access to the type parameter.

@@ -1067,6 +1067,25 @@ EEClass::CheckVarianceInSig(
     return FALSE;
 } // EEClass::CheckVarianceInSig
 
+// A recursive reference can only be filled in after we have laid out
+// the derived class. Reject a layout-changing cycle before publishing it.
+static bool HasMatchingParentLayout(MethodTable* approximate, MethodTable* actual)
+{
+    WRAPPER_NO_CONTRACT;
+    if (approximate->GetNumInstanceFieldBytes() != actual->GetNumInstanceFieldBytes() ||
+        approximate->GetBaseSize() != actual->GetBaseSize() ||
+        approximate->ContainsGCPointers() != actual->ContainsGCPointers())
+        return false;
+
+    if (!actual->ContainsGCPointers())
+        return true;
+
+    CGCDesc* left = CGCDesc::GetCGCDescFromMT(approximate);
+    CGCDesc* right = CGCDesc::GetCGCDescFromMT(actual);
+    return left->GetSize() == right->GetSize() &&
+        memcmp(left->GetStartOfGCData(), right->GetStartOfGCData(), left->GetSize()) == 0;
+}
+
 void
 ClassLoader::LoadExactParentAndInterfacesTransitively(MethodTable *pMT)
 {
@@ -1105,6 +1124,9 @@ ClassLoader::LoadExactParentAndInterfacesTransitively(MethodTable *pMT)
         MethodTable* pNewParentMT = newParent.AsMethodTable();
         if (pNewParentMT != pParentMT)
         {
+            if (pMT->GetClass()->NeedsParentSlotBinding() && !HasMatchingParentLayout(pParentMT, pNewParentMT))
+                pMT->GetModule()->GetAssembly()->ThrowTypeLoadException(pInternalImport, pMT->GetCl(), IDS_CLASSLOAD_GENERAL);
+
             LOG((LF_CLASSLOADER, LL_INFO1000, "GENERICS: Replaced approximate parent %s with exact parent %s from token %x\n", pParentMT->GetDebugClassName(), pNewParentMT->GetDebugClassName(), crExtends));
 
             // SetParentMethodTable is not used here since we want to update the indirection cell in the NGen case
@@ -1257,9 +1279,12 @@ void ClassLoader::LoadExactParents(MethodTable* pMT)
 
     LoadExactParentAndInterfacesTransitively(pMT);
 
-    if (pMT->GetClass()->HasVTableMethodImpl())
+    if (pMT->GetClass()->HasVTableMethodImpl() || pMT->GetClass()->NeedsParentSlotBinding())
     {
         MethodTableBuilder::CopyExactParentSlots(pMT);
+    }
+    if (pMT->GetClass()->HasVTableMethodImpl())
+    {
         PropagateCovariantReturnMethodImplSlots(pMT);
     }
 
