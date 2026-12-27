@@ -205,40 +205,44 @@ namespace
                     active = part;
                 }
                 writer = &active->items[active->used];
-                *writer = {};
             }
-            if (!Open(*q, *writer)) return nullptr;
+            // The first ticket belongs to the binding, not to a refill.
+            // Until Open succeeds no field in a spare writer is needed.
+            int32_t* ticket = Open(*q, *writer);
+            if (!ticket) return nullptr;
             writer->channel = q;
+            writer->first = ticket;
             if (link)
             {
+                writer->children[0] = writer->children[1] = nullptr;
                 ++active->used;
                 *link = writer;
             }
             return writer;
         }
 
-        bool Open(Channel& q, Writer& writer)
+        int32_t* Open(Channel& q, Writer& writer)
         {
             int32_t seq = VolatileLoad(&q.write);
             for (;;)
             {
                 if ((unsigned)seq - (unsigned)VolatileLoad(&q.read) >= PageCount)
                 {
-                    return false;
+                    return nullptr;
                 }
                 // Commit before claiming the ticket so a failure can use the
                 // ordinary retry path without leaving a hole in the queue.
-                if ((unsigned)seq < PageCount && !q.CommitPage((unsigned)seq)) return false;
+                if ((unsigned)seq < PageCount && !q.CommitPage((unsigned)seq)) return nullptr;
                 int32_t prev = Interlocked::CompareExchange(&q.write, (int32_t)((unsigned)seq + 1), seq);
                 if (seq == prev) break;
                 seq = prev;
             }
             unsigned index = (unsigned)seq & (PageCount-1);
-            if (!writer.first) writer.first = &q.published[index];
-            writer.current = &q.published[index];
+            int32_t* ticket = &q.published[index];
+            writer.current = ticket;
             writer.next = q.Page(index)->Bytes();
             writer.limit = writer.next + (size_t)q.perPage * q.width;
-            return true;
+            return ticket;
         }
 
         static FORCEINLINE void CopyField(uint8_t* destination, const uint8_t* source, unsigned width)
