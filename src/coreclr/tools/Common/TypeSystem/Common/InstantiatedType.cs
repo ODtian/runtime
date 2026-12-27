@@ -287,10 +287,26 @@ namespace Internal.TypeSystem
                     TypeDesc bound = FindAssociatedType(type, descriptor);
                     if (bound != null) return bound;
                 }
-                foreach (DefType iface in receiver.RuntimeInterfaces)
+
+                // RuntimeInterfaces is in postorder. Walk it backwards so a
+                // derived binding wins over the virtual default it overrides.
+                DefType[] interfaces = receiver.RuntimeInterfaces;
+                for (int i = interfaces.Length - 1; i >= 0; i--)
                 {
+                    DefType iface = interfaces[i];
                     TypeDesc bound = FindAssociatedType(iface, descriptor);
-                    if (bound != null) return bound;
+                    if (bound == null) continue;
+
+                    // As in the VM, the winner must implement every other
+                    // matching interface, not just appear last in metadata.
+                    for (int j = 0; j < i; j++)
+                    {
+                        DefType other = interfaces[j];
+                        if (other != iface && Array.IndexOf(iface.RuntimeInterfaces, other) < 0 &&
+                            FindAssociatedType(other, descriptor) != null)
+                            ThrowHelper.ThrowTypeLoadException(receiver);
+                    }
+                    return bound;
                 }
             }
             return result;
