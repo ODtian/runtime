@@ -3104,6 +3104,8 @@ void SatoriRegion::CompactFinalizableTrackers()
     }
 }
 
+static inline size_t LastEmptyMarkWord(const ReleaseArea* area, size_t word);
+
 // NB: this is for the stages after marking, when one thread works with the region (relocation, update, sweep)
 //     and has the bitmap to itself. (see m_bitmap) While marking, use the overload that takes "upTo".
 SatoriObject* SatoriRegion::SkipUnmarked(SatoriObject* from)
@@ -3128,6 +3130,7 @@ SatoriObject* SatoriRegion::SkipUnmarked(SatoriObject* from)
     }
     else
     {
+        bitmapIndex = LastEmptyMarkWord(m_releaseArea, bitmapIndex);
         markBitOffset = 0;
         do
         {
@@ -3538,6 +3541,7 @@ SatoriObject* SatoriRegion::SkipUnmarkedAndClear(SatoriObject* from)
     }
     else
     {
+        bitmapIndex = LastEmptyMarkWord(m_releaseArea, bitmapIndex);
         markBitOffset = 0;
         do
         {

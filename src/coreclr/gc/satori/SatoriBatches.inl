@@ -395,6 +395,8 @@ struct ReleaseArea
     unsigned capacity = 1;
     unsigned count, active, scan;
     bool suffix;
+    // A post-mark search can revisit the same empty words after a retry.
+    uint16_t retryWord, lastEmptyWord;
     Producer batch;
 
     ~ReleaseArea() { if (spans != &first) delete[] spans; }
@@ -438,6 +440,13 @@ struct ReleaseArea
         return true;
     }
 };
+
+// The caller has already found no more marks in word. Word zero is in
+// the region header, so a cleared retryWord never matches an object.
+static inline size_t LastEmptyMarkWord(const ReleaseArea* area, size_t word)
+{
+    return area && area->retryWord == word ? area->lastEmptyWord : word;
+}
 
 void SatoriBatches::Initialize(SatoriHeap* heap) { s_heap = heap; }
 inline bool SatoriRegion::HasOpenReleases() const
@@ -606,7 +615,8 @@ size_t SatoriRegion::CaptureGap(size_t first, size_t limit, bool local)
 
         size_t retry = limit;
         void* blocked = nullptr;
-        for (size_t at=start; at<stop;)
+        size_t at = start;
+        while (at < stop)
         {
             auto* o = (SatoriObject*)at;
             _ASSERTE(!IsMarked(o));
@@ -624,6 +634,7 @@ size_t SatoriRegion::CaptureGap(size_t first, size_t limit, bool local)
             {
                 // Resume the gap walk after this marked run. A full manual
                 // queue must not pin another type's fields behind it.
+                at = o->Start();
                 break;
             }
             // Preserve only the undelivered run of this class for a later
@@ -639,6 +650,19 @@ size_t SatoriRegion::CaptureGap(size_t first, size_t limit, bool local)
 
         if (!local)
         {
+            if (retry < limit)
+            {
+                // The original search found no mark before limit. The retry
+                // may have marked several objects across free space. Only
+                // skip whole words AFTER the last such object, never the
+                // word containing the survivor (or the bitmap sentinel).
+                constexpr size_t bytesPerWord = Satori::REGION_SIZE_GRANULARITY / BITMAP_LENGTH;
+                static_assert(BITMAP_LENGTH <= UINT16_MAX);
+                size_t word = (at - Start()) / bytesPerWord;
+                size_t next = (limit - Start()) / bytesPerWord;
+                area->retryWord = (uint16_t)word;
+                area->lastEmptyWord = (uint16_t)max(word, next - 1);
+            }
             stop = min(stop,retry);
             if (start == span.low) span.low = stop;
             else if (stop == span.high) span.high = start;
@@ -657,6 +681,7 @@ void SatoriRegion::FinishReleases(bool local)
     area->batch.Publish();
     area->scan = 0;
     if (local) return;
+    area->retryWord = area->lastEmptyWord = 0;
 
     unsigned retained = 0;
     for (unsigned i = 0; i < area->count; ++i)
