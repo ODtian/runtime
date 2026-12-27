@@ -2041,7 +2041,14 @@ void SatoriRecycler::CollectForced(int generation, bool blocking, bool compact, 
             }
         }
 
-        TryStartGC(generation, reason);
+        // A non-blocking caller can leave after one help quantum and
+        // never allocate again. A concurrent start needs a worker even
+        // if no mark work can be published before the caller returns.
+        // Workers leaving the previous GC may still count as active.
+        if (TryStartGC(generation, reason) && !blocking)
+        {
+            AskForHelp();
+        }
         if (!HelpOnce(/* waitForGC */ blocking) && blocking)
         {
             YieldProcessor();
