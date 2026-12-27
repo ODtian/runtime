@@ -282,6 +282,8 @@ namespace
 
         void Publish()
         {
+            // Until the first page is claimed, the producer is still
+            // empty: no directory, additional writers or recent entry.
             if (!first.channel) return;
             bool wake = false;
             auto publish = [&](Writer& writer)
@@ -321,6 +323,7 @@ namespace
                 active = active->previous;
                 s_heap->Allocator()->ReturnWorkChunk(SatoriWorkChunk::InitializeAt((size_t)storage));
             }
+            *this = {};
         }
     };
 }
@@ -648,7 +651,6 @@ void SatoriRegion::FinishReleases(bool local)
 {
     auto* area = m_releaseArea;
     area->batch.Publish();
-    area->batch = {};
     area->scan = 0;
     if (local) return;
 

@@ -608,7 +608,7 @@ void SatoriRegion::StopAllocating(size_t allocPtr, size_t zeroedEnd)
 
 void SatoriRegion::StopAllocating()
 {
-    if (m_releaseArea) CloseReleaseRuns();
+    // The overload closes the high side before inspecting m_allocEnd.
     StopAllocating(m_allocStart);
 }
 
