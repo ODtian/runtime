@@ -272,15 +272,17 @@ namespace
             }
             Writer& w = *writer;
             Channel* q = w.channel;
-            if (w.next == w.limit)
+            uint8_t* destination = w.next;
+            if (destination == w.limit)
             {
                 if (w.current) w.Seal(*q);
                 if (!Open(*q, w)) return false;
+                destination = w.next;
             }
-            uint8_t* destination = w.next;
-            w.next += q->width;
+            unsigned width = q->width;
+            w.next = destination + width;
             const uint8_t* source = (const uint8_t*)o + q->offset;
-            CopyField(destination, source, q->width);
+            CopyField(destination, source, width);
             return true;
         }
 
@@ -614,43 +616,40 @@ size_t SatoriRegion::CaptureGap(size_t first, size_t limit, bool local)
         if (start >= stop) continue;
 
         size_t retry = limit;
-        void* blocked = nullptr;
-        size_t at = start;
-        while (at < stop)
+        for (size_t at = start; at < stop;)
         {
             auto* o = (SatoriObject*)at;
             _ASSERTE(!IsMarked(o));
             size_t size = o->Size();
             at += size;
-            if (o->IsFree()) continue;
-            if (retry == limit)
-            {
-                if (area->batch.Copy(o)) continue;
-                if (!Lookup(o->RawGetMethodTable())) continue;
-                retry = o->Start();
-                blocked = o->RawGetMethodTable();
-            }
-            else if (o->RawGetMethodTable() != blocked)
-            {
-                // Resume the gap walk after this marked run. A full manual
-                // queue must not pin another type's fields behind it.
-                at = o->Start();
-                break;
-            }
-            // Preserve only the undelivered run of this class for a later
-            // collection, without retaining its outgoing references.
-            o->ForEachObjectRef([](SatoriObject** ref) { *ref = nullptr; }, size);
-            SetMarked(o);
-            if (local)
-            {
-                SetEndLocal(o,size);
-                SetPinnedLocal(o);
-            }
-        }
+            if (o->IsFree() || area->batch.Copy(o)) continue;
 
-        if (!local)
-        {
-            if (retry < limit)
+            auto* blocked = o->RawGetMethodTable();
+            if (!Lookup(blocked)) continue;
+            // From the first rejection on we only pin this class. Stop
+            // before a different class so its queue can make progress.
+            retry = o->Start();
+            for (;;)
+            {
+                o->ForEachObjectRef([](SatoriObject** ref) { *ref = nullptr; }, size);
+                SetMarked(o);
+                if (local)
+                {
+                    SetEndLocal(o, size);
+                    SetPinnedLocal(o);
+                }
+
+                // Free objects do not interrupt the run. Registration
+                // excludes variable-size objects of the blocked class.
+                while (at < stop && ((SatoriObject*)at)->IsFree())
+                    at += ((SatoriObject*)at)->FreeObjSize();
+                if (at >= stop) break;
+                o = (SatoriObject*)at;
+                if (o->RawGetMethodTable() != blocked) break;
+                _ASSERTE(!IsMarked(o) && o->Size() == size);
+                at += size;
+            }
+            if (!local)
             {
                 // The original search found no mark before limit. The retry
                 // may have marked several objects across free space. Only
@@ -663,6 +662,11 @@ size_t SatoriRegion::CaptureGap(size_t first, size_t limit, bool local)
                 area->retryWord = (uint16_t)word;
                 area->lastEmptyWord = (uint16_t)max(word, next - 1);
             }
+            break;
+        }
+
+        if (!local)
+        {
             stop = min(stop,retry);
             if (start == span.low) span.low = stop;
             else if (stop == span.high) span.high = start;
