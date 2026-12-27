@@ -2352,7 +2352,16 @@ size_t SatoriRegion::ThreadLocalPlan(ThreadLocalStayRuns* stayRuns)
                     (SatoriObject*)LocalLimit();
 
                 if (m_releaseArea && moveable->Start() > lastMarkedEnd && HasFrontReleases())
-                    moveable = (SatoriObject*)CaptureGap(lastMarkedEnd,moveable->Start(),true);
+                {
+                    size_t found = CaptureGap(lastMarkedEnd,moveable->Start(),true);
+                    if (found < moveable->Start())
+                    {
+                        // Backpressure just pinned an object in a previously
+                        // unmarked gap. It can shorten the current destination.
+                        dstEnd = min(dstEnd, found);
+                        moveable = (SatoriObject*)found;
+                    }
+                }
                 size_t skipped = moveable->Start() - lastMarkedEnd;
                 if (skipped)
                 {

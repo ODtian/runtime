@@ -863,6 +863,11 @@ void SatoriBatches::CompactTail(SatoriRegion* region, ThreadLocalRootCache* root
     auto pack = [&](size_t limit)
     {
         size_t dest = limit;
+        // CaptureGap can pin the first object of a gap after its left
+        // neighbor was recorded as movable. That last run now abuts a
+        // pin and stays put. Earlier runs still pack up to its start.
+        if (n != begin && base + moves[n - 1].end == limit)
+            dest = base + moves[--n].start;
         for (unsigned i=n; i>begin;)
         {
             auto& run = moves[--i];
@@ -937,7 +942,9 @@ void SatoriBatches::CompactTail(SatoriRegion* region, ThreadLocalRootCache* root
         region->ClearMarksOfDenseThreadLocal(bottom,top,&ignored);
     }
     region->m_maxParseableEnd = frontEnd;
-    if (newBottom != bottom || n)
+    // Joining holes between stationary objects also invalidates indices:
+    // the old entries can point inside a newly coalesced free object.
+    if (liveBytes != top - bottom)
     {
         size_t first = region->LocationToIndex(bottom) + 1;
         memset((void*)&region->m_index[first],0,(Satori::INDEX_LENGTH+1-first)*sizeof(int));
